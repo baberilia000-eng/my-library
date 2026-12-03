@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Цифровая Библиотека — Читать онлайн</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <div class="logo">📚 LIB<span>HUB</span></div>
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Поиск по названию или автору...">
+      </div>
+    </header>
+
+    <div class="genres-bar" id="genresBar">
+      <button class="genre-btn active" data-genre="all">Все книги</button>
+    </div>
+
+    <div class="books-grid" id="booksGrid"></div>
+  </div>
+
+  <!-- Окно встроенной читалки -->
+  <div class="reader-overlay" id="readerOverlay">
+    <div class="reader-header">
+      <button onclick="closeReader()" style="background:#ef4444;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-weight:bold;cursor:pointer;">← Назад</button>
+      <div class="reader-controls">
+        <button onclick="changeFontSize(-2)">A-</button>
+        <button onclick="changeFontSize(2)">A+</button>
+        <button onclick="toggleTheme()">🌗 Тема</button>
+      </div>
+    </div>
+    <div class="reader-content-wrap">
+      <div class="reader-text">
+        <h1 id="readerTitle"></h1>
+        <div class="reader-meta" id="readerAuthor"></div>
+        <div id="readerBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allBooks = [];
+    let activeGenre = 'all';
+    let fontSize = 18;
+
+    // Загружаем базу книг из books.json
+    async function loadBooks() {
+      try {
+        const res = await fetch('books.json?v=' + Date.now());
+        allBooks = await res.json();
+        buildGenres();
+        renderBooks();
+      } catch (err) {
+        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Пока нет загруженных книг или файл запущен без локального сервера.</p>';
+      }
+    }
+
+    // Автоматически создаём кнопки жанров из загруженных книг
+    function buildGenres() {
+      const genres = new Set(allBooks.map(b => b.genre).filter(Boolean));
+      const bar = document.getElementById('genresBar');
+      genres.forEach(genre => {
+        const btn = document.createElement('button');
+        btn.className = 'genre-btn';
+        btn.textContent = genre;
+        btn.onclick = () => {
+          document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          activeGenre = genre;
+          renderBooks();
+        };
+        bar.appendChild(btn);
+      });
+
+      bar.querySelector('[data-genre="all"]').onclick = (e) => {
+        document.querySelectorAll('.genre-btn').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        activeGenre = 'all';
+        renderBooks();
+      };
+    }
+
+    // Отрисовка карточек
+    function renderBooks() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      const grid = document.getElementById('booksGrid');
+      grid.innerHTML = '';
+
+      const filtered = allBooks.filter(book => {
+        const matchGenre = activeGenre === 'all' || book.genre === activeGenre;
+        const matchText = book.title.toLowerCase().includes(query) || book.author.toLowerCase().includes(query);
+        return matchGenre && matchText;
+      });
+
+      filtered.forEach(book => {
+        const card = document.createElement('div');
+        card.className = 'book-card';
+        card.onclick = () => openReader(book);
+
+        const coverHtml = book.cover
+          ? `<img src="${book.cover}" alt="${book.title}">`
+          : `<div>${book.title}</div>`;
+
+        card.innerHTML = `
+          <div class="book-cover">${coverHtml}</div>
+          <div class="book-body">
+            <div class="book-genre">${book.genre || 'Книга'}</div>
+            <div class="book-title">${book.title}</div>
+            <div class="book-author">${book.author}</div>
+            <div class="book-desc">${book.description || ''}</div>
+            <button class="read-btn">Читать онлайн</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function openReader(book) {
+      document.getElementById('readerTitle').textContent = book.title;
+      document.getElementById('readerAuthor').textContent = `${book.author} • ${book.genre}`;
+      document.getElementById('readerBody').textContent = book.content;
+      document.getElementById('readerOverlay').classList.add('open');
+      document.querySelector('.reader-content-wrap').scrollTop = 0;
+    }
+
+    function closeReader() {
+      document.getElementById('readerOverlay').classList.remove('open');
+    }
+
+    function changeFontSize(delta) {
+      fontSize = Math.min(28, Math.max(14, fontSize + delta));
+      document.getElementById('readerBody').style.fontSize = fontSize + 'px';
+    }
+
+    function toggleTheme() {
+      document.getElementById('readerOverlay').classList.toggle('sepia');
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderBooks);
+
+    loadBooks();
+  </script>
+</body>
+</html>
