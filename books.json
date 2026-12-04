@@ -1,13 +1,3 @@
 {
-  "books": [
-    {
-      "id": 1796387074695,
-      "title": "tyrt",
-      "author": "gv",
-      "genre": "gf",
-      "cover": "/storage/covers/1796387074695.jpg",
-      "description": "g",
-      "textUrl": "/storage/texts/1796387074695.txt"
-    }
-  ]
+  "books": []
 }
