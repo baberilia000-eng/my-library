@@ -43,7 +43,6 @@
   </div>
 
   <script>
-    const READ_TOKEN = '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';
     const GH_OWNER = 'baberilia000-eng';
     const GH_REPO = 'my-library';
 
@@ -54,9 +53,8 @@
 
     async function loadBooks() {
       try {
-        const res = await fetch(`/gh-api/repos/${GH_OWNER}/${GH_REPO}/contents/books.json?t=${Date.now()}`, {
+        const res = await fetch(`https://github.com{GH_OWNER}/${GH_REPO}/contents/books.json?t=${Date.now()}`, {
           headers: {
-            'Authorization': `Bearer ${READ_TOKEN}`,
             'Accept': 'application/vnd.github.raw+json'
           }
         });
@@ -68,7 +66,6 @@
         buildGenres();
         renderBooks();
 
-        // Открытие книги по прямой ссылке ?book=ID
         const bookId = new URLSearchParams(window.location.search).get('book');
         if (bookId) {
           const target = allBooks.find(b => String(b.id) === String(bookId));
@@ -76,7 +73,7 @@
         }
       } catch (err) {
         console.error(err);
-        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Не удалось загрузить список книг. Проверь токен чтения или интернет.</p>';
+        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Не удалось загрузить список книг. Проверь интернет.</p>';
       }
     }
 
