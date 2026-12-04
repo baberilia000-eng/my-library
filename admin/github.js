@@ -4,14 +4,18 @@ const BRANCH = 'main';
 const API = 'https://github.com';
 
 function getToken() {
-  return (localStorage.getItem('gh_token') || '').trim();
+  // Убираем любые пробелы, переносы строк и не-латинские символы
+  return (localStorage.getItem('gh_token') || '').replace(/[^\x21-\x7E]/g, '').trim();
 }
 
 async function fetchBooksCatalog() {
+  const token = getToken();
+  if (!token) throw new Error('Токен пустой или содержит русские буквы');
+
   const res = await fetch(`${API}/repos/${MAIN_REPO}/contents/books.json?ref=${BRANCH}&t=${Date.now()}`, {
+    method: 'GET',
     headers: {
-      'Authorization': 'token ' + getToken(),
-      'Accept': 'application/vnd.github+json'
+      'Authorization': 'Bearer ' + token
     }
   });
   if (res.status === 404) {
@@ -27,6 +31,7 @@ async function fetchBooksCatalog() {
 }
 
 async function saveBooksCatalog(books, sha, msg) {
+  const token = getToken();
   const payload = JSON.stringify({ books }, null, 2);
   const bodyObj = {
     message: msg,
@@ -40,7 +45,7 @@ async function saveBooksCatalog(books, sha, msg) {
   const res = await fetch(`${API}/repos/${MAIN_REPO}/contents/books.json`, {
     method: 'PUT',
     headers: {
-      'Authorization': 'token ' + getToken(),
+      'Authorization': 'Bearer ' + token,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify(bodyObj)
@@ -54,10 +59,11 @@ async function saveBooksCatalog(books, sha, msg) {
 }
 
 async function uploadToStorage(path, base64Content, msg) {
+  const token = getToken();
   const res = await fetch(`${API}/repos/${STORAGE_REPO}/contents/${path}`, {
     method: 'PUT',
     headers: {
-      'Authorization': 'token ' + getToken(),
+      'Authorization': 'Bearer ' + token,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
@@ -75,6 +81,7 @@ async function uploadToStorage(path, base64Content, msg) {
 
 async function deleteFromStorage(storageUrl) {
   if (!storageUrl) return;
+  const token = getToken();
   const prefix = `https://githubusercontent.com{STORAGE_REPO}/${BRANCH}/`;
   let path = '';
 
@@ -88,14 +95,14 @@ async function deleteFromStorage(storageUrl) {
 
   try {
     const getRes = await fetch(`${API}/repos/${STORAGE_REPO}/contents/${path}?ref=${BRANCH}`, {
-      headers: { 'Authorization': 'token ' + getToken() }
+      headers: { 'Authorization': 'Bearer ' + token }
     });
     if (!getRes.ok) return;
     const fileInfo = await getRes.json();
     await fetch(`${API}/repos/${STORAGE_REPO}/contents/${path}`, {
       method: 'DELETE',
       headers: {
-        'Authorization': 'token ' + getToken(),
+        'Authorization': 'Bearer ' + token,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
