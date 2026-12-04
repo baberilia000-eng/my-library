@@ -1,11 +1,241 @@
-<!doctype html>
-<html>
+<!DOCTYPE html>
+<html lang="ru">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LIBHUB — Админка</title>
+  <style>
+    :root { --bg:#0f1115; --surface:#181b21; --accent:#3b82f6; --text:#f3f4f6; --muted:#9ca3af; --border:#2a2f3a; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); padding:20px; line-height:1.5; }
+    .wrap { max-width:680px; margin:0 auto; }
+    h1 { font-size:24px; margin-bottom:20px; }
+    h1 span { color:var(--accent); }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:20px; }
+    label { display:block; font-size:13px; color:var(--muted); margin-bottom:6px; margin-top:12px; }
+    label:first-child { margin-top:0; }
+    input, textarea { width:100%; background:#0f1115; border:1px solid var(--border); color:var(--text); padding:10px 12px; border-radius:8px; font-size:15px; outline:none; font-family:inherit; }
+    input:focus, textarea:focus { border-color:var(--accent); }
+    textarea { min-height:120px; resize:vertical; }
+    .btn { background:var(--accent); color:#fff; border:none; padding:12px 18px; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; width:100%; margin-top:16px; }
+    .btn:disabled { opacity:0.5; }
+    .btn-red { background:#ef4444; padding:6px 12px; font-size:13px; width:auto; margin-top:0; }
+    .book-item { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); gap:10px; }
+    .book-item:last-child { border-bottom:none; }
+    .status { margin-top:12px; font-size:14px; color:#60a5fa; text-align:center; }
+    .hidden { display:none; }
+  </style>
 </head>
 <body>
-  <script src="https://jsdelivr.net@^3.0.0/dist/decap-cms.js"></script>
+<div class="wrap">
+  <h1>📚 LIB<span>HUB</span> Админка</h1>
+
+  <div id="authBox" class="card">
+    <label>Вставь токен доступа GitHub (нужно сделать один раз):</label>
+    <input type="password" id="tokenInput" placeholder="ghp_... или github_pat_...">
+    <button class="btn" onclick="saveToken()">Войти в админку</button>
+  </div>
+
+  <div id="adminBox" class="hidden">
+    <div class="card">
+      <h2 style="font-size:18px;margin-bottom:10px;">➕ Добавить новую книгу</h2>
+      <label>Название книги *</label>
+      <input type="text" id="bTitle" placeholder="Например: Мастер и Маргарита">
+      <label>Автор *</label>
+      <input type="text" id="bAuthor" placeholder="Например: Михаил Булгаков">
+      <label>Жанр *</label>
+      <input type="text" id="bGenre" placeholder="Например: Фантастика">
+      <label>Обложка (картинка с телефона, необязательно)</label>
+      <input type="file" id="bCover" accept="image/*">
+      <label>Краткое описание</label>
+      <textarea id="bDesc" style="min-height:70px;" placeholder="О чём эта книга..."></textarea>
+      <label>Загрузить файл книги (.txt или .fb2) — текст подставится сам:</label>
+      <input type="file" id="bFile" accept=".txt,.fb2" onchange="readBookFile(this)">
+      <label>Текст книги *</label>
+      <textarea id="bContent" placeholder="Вставь текст книги или выбери файл выше..."></textarea>
+      <button class="btn" id="pubBtn" onclick="addBook()">Опубликовать книгу</button>
+      <div class="status" id="statusMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:18px;margin-bottom:10px;">📖 Книги на сайте</h2>
+      <div id="booksList">Загрузка...</div>
+    </div>
+
+    <button class="btn" style="background:#252a34;" onclick="logout()">Выйти / Сменить токен</button>
+  </div>
+</div>
+
+<script>
+const REPO = 'baberilia000-eng/my-library';
+const BRANCH = 'main';
+let booksData = [];
+let fileSha = '';
+
+function getToken() { return localStorage.getItem('gh_token') || ''; }
+
+function saveToken() {
+  const val = document.getElementById('tokenInput').value.trim();
+  if (!val) return alert('Вставь токен!');
+  localStorage.setItem('gh_token', val);
+  init();
+}
+
+function logout() {
+  localStorage.removeItem('gh_token');
+  location.reload();
+}
+
+function b64Encode(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+
+function b64Decode(str) {
+  return decodeURIComponent(escape(atob(str.replace(/\n/g, ''))));
+}
+
+async function ghApi(path, method = 'GET', body = null) {
+  const opts = {
+    method,
+    headers: {
+      'Authorization': 'Bearer ' + getToken(),
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    }
+  };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(`https://github.com{REPO}/contents/${path}?ref=${BRANCH}&t=${Date.now()}`, opts);
+  if (!res.ok) throw new Error('Ошибка доступа GitHub: ' + res.status);
+  return res.json();
+}
+
+async function init() {
+  if (!getToken()) return;
+  document.getElementById('authBox').classList.add('hidden');
+  document.getElementById('adminBox').classList.remove('hidden');
+  await loadBooks();
+}
+
+async function loadBooks() {
+  try {
+    const file = await ghApi('books.json');
+    fileSha = file.sha;
+    const parsed = JSON.parse(b64Decode(file.content));
+    booksData = parsed.books || [];
+    renderList();
+  } catch (e) {
+    document.getElementById('booksList').innerHTML = '<span style="color:#ef4444;">Неверный токен или ошибка сети. Нажми «Выйти» и проверь токен.</span>';
+  }
+}
+
+function renderList() {
+  const box = document.getElementById('booksList');
+  if (!booksData.length) { box.innerHTML = 'Книг пока нет'; return; }
+  box.innerHTML = booksData.map((b, i) => `
+    <div class="book-item">
+      <div><b>${b.title}</b><br><small style="color:#9ca3af;">${b.author} • ${b.genre}</small></div>
+      <button class="btn btn-red" onclick="deleteBook(${i})">Удалить</button>
+    </div>
+  `).join('');
+}
+
+function readBookFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    let text = e.target.result;
+    if (file.name.toLowerCase().endsWith('.fb2')) {
+      const doc = new DOMParser().parseFromString(text, 'text/xml');
+      const body = doc.querySelector('body');
+      text = body ? Array.from(body.querySelectorAll('p, title')).map(el => el.textContent.trim()).join('\n\n') : text.replace(/<[^>]+>/g, ' ');
+    }
+    document.getElementById('bContent').value = text.trim();
+    if (!document.getElementById('bTitle').value) {
+      document.getElementById('bTitle').value = file.name.replace(/\.[^.]+$/, '');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+async function uploadCover(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const base64 = reader.result.split(',')[1];
+        const ext = file.name.split('.').pop();
+        const path = `covers/${Date.now()}.${ext}`;
+        await fetch(`https://github.com{REPO}/contents/${path}`, {
+          method: 'PUT',
+          headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: 'Upload cover', content: base64, branch: BRANCH })
+        });
+        resolve('/' + path);
+      } catch (err) { reject(err); }
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function addBook() {
+  const title = document.getElementById('bTitle').value.trim();
+  const author = document.getElementById('bAuthor').value.trim();
+  const genre = document.getElementById('bGenre').value.trim();
+  const description = document.getElementById('bDesc').value.trim();
+  const content = document.getElementById('bContent').value.trim();
+  const coverFile = document.getElementById('bCover').files[0];
+
+  if (!title || !author || !content) return alert('Заполни название, автора и текст книги!');
+
+  const btn = document.getElementById('pubBtn');
+  const status = document.getElementById('statusMsg');
+  btn.disabled = true;
+  status.textContent = 'Публикуем книгу на сайт...';
+
+  try {
+    let cover = '';
+    if (coverFile) {
+      status.textContent = 'Загружаем обложку...';
+      cover = await uploadCover(coverFile);
+    }
+    booksData.unshift({ id: Date.now(), title, author, genre: genre || 'Книга', cover, description, content });
+    await saveBooksJson('Добавлена книга: ' + title);
+
+    document.getElementById('bTitle').value = '';
+    document.getElementById('bAuthor').value = '';
+    document.getElementById('bGenre').value = '';
+    document.getElementById('bDesc').value = '';
+    document.getElementById('bContent').value = '';
+    document.getElementById('bCover').value = '';
+    document.getElementById('bFile').value = '';
+    status.textContent = '✅ Готово! Через 15 секунд книга появится на сайте.';
+  } catch (e) {
+    status.textContent = '❌ Ошибка при сохранении: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function deleteBook(idx) {
+  if (!confirm('Удалить эту книгу с сайта?')) return;
+  booksData.splice(idx, 1);
+  await saveBooksJson('Удалена книга');
+}
+
+async function saveBooksJson(msg) {
+  const newJson = JSON.stringify({ books: booksData }, null, 2);
+  const res = await fetch(`https://github.com{REPO}/contents/books.json`, {
+    method: 'PUT',
+    headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: msg, content: b64Encode(newJson), sha: fileSha, branch: BRANCH })
+  });
+  const data = await res.json();
+  fileSha = data.content.sha;
+  renderList();
+}
+
+init();
+</script>
 </body>
 </html>
