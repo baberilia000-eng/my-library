@@ -43,6 +43,10 @@
   </div>
 
   <script>
+    const READ_TOKEN = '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';
+    const GH_OWNER = 'baberilia000-eng';
+    const GH_REPO = 'my-library';
+
     let allBooks = [];
     let activeGenre = 'all';
     let fontSize = 18;
@@ -50,7 +54,15 @@
 
     async function loadBooks() {
       try {
-        const res = await fetch('books.json?v=' + Date.now());
+        const res = await fetch(`/gh-api/repos/${GH_OWNER}/${GH_REPO}/contents/books.json?t=${Date.now()}`, {
+          headers: {
+            'Authorization': `Bearer ${READ_TOKEN}`,
+            'Accept': 'application/vnd.github.raw+json'
+          }
+        });
+
+        if (!res.ok) throw new Error('Ошибка чтения books.json: ' + res.status);
+
         const data = await res.json();
         allBooks = data.books || [];
         buildGenres();
@@ -63,7 +75,8 @@
           if (target) openReader(target);
         }
       } catch (err) {
-        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Пока нет загруженных книг или файл запущен без локального сервера.</p>';
+        console.error(err);
+        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Не удалось загрузить список книг. Проверь токен чтения или интернет.</p>';
       }
     }
 
@@ -132,10 +145,8 @@
       document.getElementById('readerOverlay').classList.add('open');
       document.querySelector('.reader-content-wrap').scrollTop = 0;
 
-      // Обновляем URL с ID книги без перезагрузки страницы
       history.replaceState(null, '', `?book=${book.id}`);
 
-      // Если текст уже есть в кэше или в старом формате books.json
       if (textCache[book.id]) {
         bodyEl.textContent = textCache[book.id];
         return;
@@ -146,7 +157,6 @@
         return;
       }
 
-      // Подгружаем текст по ссылке из libhub-storage
       if (book.textUrl) {
         bodyEl.textContent = '⏳ Загружаем текст книги...';
         try {
