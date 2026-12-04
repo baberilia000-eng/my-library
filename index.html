@@ -51,7 +51,8 @@
     async function loadBooks() {
       try {
         const res = await fetch('books.json?v=' + Date.now());
-        allBooks = await res.json();
+        const data = await res.json();
+        allBooks = data.books || [];
         buildGenres();
         renderBooks();
       } catch (err) {
