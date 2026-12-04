@@ -10,7 +10,14 @@ function parseBookFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
-      let text = e.target.result;
+      const buffer = e.target.result;
+      let text = new TextDecoder('utf-8').decode(buffer);
+
+      // Если UTF-8 дал битые символы или в FB2 явно указан windows-1251 — перечитываем в CP1251
+      if (text.includes('\uFFFD') || /encoding=["']windows-1251["']/i.test(text.slice(0, 200))) {
+        text = new TextDecoder('windows-1251').decode(buffer);
+      }
+
       if (file.name.toLowerCase().endsWith('.fb2')) {
         const doc = new DOMParser().parseFromString(text, 'text/xml');
         const body = doc.querySelector('body');
@@ -18,13 +25,14 @@ function parseBookFile(file) {
           ? Array.from(body.querySelectorAll('p, title')).map(el => el.textContent.trim()).join('\n\n')
           : text.replace(/<[^>]+>/g, ' ');
       }
+
       resolve({
         text: text.trim(),
         suggestedTitle: file.name.replace(/\.[^.]+$/, '')
       });
     };
     reader.onerror = () => reject(new Error('Не удалось прочитать файл книги'));
-    reader.readAsText(file, 'UTF-8');
+    reader.readAsArrayBuffer(file);
   });
 }
 
