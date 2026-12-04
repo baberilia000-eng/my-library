@@ -1,3 +1,18 @@
 {
-  "books": []
+  "books": [
+    {
+      "id": 1796409865526,
+      "title": "Ndj",
+      "author": "Jjsj",
+      "genre": "Фэнтези",
+      "subgenres": [
+        "ЛитРПГ / РеалРПГ",
+        "Боевое фэнтези",
+        "Бояръ-аниме"
+      ],
+      "cover": "",
+      "description": "Ejjejk",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796409865526.txt"
+    }
+  ]
 }
