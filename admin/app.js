@@ -1,10 +1,11 @@
-let selectedSubgenres = [];
+  let selectedSubgenres = [];
 let booksData = [];
 let fileSha = '';
 let loadedFileText = '';
 
 function initGenresSelect() {
   const select = document.getElementById('bGenre');
+  select.innerHTML = '<option value="">— Выбери основной жанр —</option>';
   Object.keys(GENRES_MAP).forEach(genre => {
     const opt = document.createElement('option');
     opt.value = genre;
@@ -76,19 +77,37 @@ async function init() {
 
 function renderList() {
   const box = document.getElementById('booksList');
+  box.innerHTML = '';
   if (!booksData.length) {
-    box.innerHTML = 'Книг пока нет';
+    box.textContent = 'Книг пока нет';
     return;
   }
-  box.innerHTML = booksData.map((b, i) => {
+  booksData.forEach((b, i) => {
+    const item = document.createElement('div');
+    item.className = 'book-item';
+
+    const info = document.createElement('div');
+    const titleEl = document.createElement('b');
+    titleEl.textContent = b.title;
+
+    const subEl = document.createElement('small');
+    subEl.style.color = '#9ca3af';
     const subsText = (b.subgenres && b.subgenres.length) ? ` (${b.subgenres.join(', ')})` : '';
-    return `
-      <div class="book-item">
-        <div><b>${b.title}</b><br><small style="color:#9ca3af;">${b.author} • ${b.genre}${subsText}</small></div>
-        <button class="btn btn-red" onclick="deleteBook(${i})">Удалить</button>
-      </div>
-    `;
-  }).join('');
+    subEl.textContent = `${b.author} • ${b.genre}${subsText}`;
+
+    info.appendChild(titleEl);
+    info.appendChild(document.createElement('br'));
+    info.appendChild(subEl);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn btn-red';
+    delBtn.textContent = 'Удалить';
+    delBtn.onclick = () => deleteBook(i);
+
+    item.appendChild(info);
+    item.appendChild(delBtn);
+    box.appendChild(item);
+  });
 }
 
 async function handleBookFile(input) {
