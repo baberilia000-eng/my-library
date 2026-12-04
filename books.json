@@ -1,6 +1,18 @@
 {
   "books": [
     {
+      "id": 1796424808325,
+      "title": "Нужно удалить",
+      "author": "Вддвдвдвд",
+      "genre": "Ужасы и мистика",
+      "subgenres": [
+        "Лавкрафтовские ужасы"
+      ],
+      "cover": "",
+      "description": "Двдвд",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796424808325.txt"
+    },
+    {
       "id": 1796422067756,
       "title": "Jeje",
       "author": "Djdj",
