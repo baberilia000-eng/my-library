@@ -1,6 +1,19 @@
 {
   "books": [
     {
+      "id": 1796418516985,
+      "title": "Неро",
+      "author": "Неро",
+      "genre": "Приключения и боевик",
+      "subgenres": [
+        "Сталкеры и аномалии",
+        "Шпионаж и спецоперации"
+      ],
+      "cover": "",
+      "description": "Кк",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796418516985.txt"
+    },
+    {
       "id": 1796416192955,
       "title": "Не",
       "author": "Не",
