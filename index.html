@@ -46,8 +46,8 @@
     let allBooks = [];
     let activeGenre = 'all';
     let fontSize = 18;
+    const textCache = {};
 
-    // Загружаем базу книг из books.json
     async function loadBooks() {
       try {
         const res = await fetch('books.json?v=' + Date.now());
@@ -55,12 +55,18 @@
         allBooks = data.books || [];
         buildGenres();
         renderBooks();
+
+        // Открытие книги по прямой ссылке ?book=ID
+        const bookId = new URLSearchParams(window.location.search).get('book');
+        if (bookId) {
+          const target = allBooks.find(b => String(b.id) === String(bookId));
+          if (target) openReader(target);
+        }
       } catch (err) {
         document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Пока нет загруженных книг или файл запущен без локального сервера.</p>';
       }
     }
 
-    // Автоматически создаём кнопки жанров из загруженных книг
     function buildGenres() {
       const genres = new Set(allBooks.map(b => b.genre).filter(Boolean));
       const bar = document.getElementById('genresBar');
@@ -85,7 +91,6 @@
       };
     }
 
-    // Отрисовка карточек
     function renderBooks() {
       const query = document.getElementById('searchInput').value.toLowerCase();
       const grid = document.getElementById('booksGrid');
@@ -103,7 +108,7 @@
         card.onclick = () => openReader(book);
 
         const coverHtml = book.cover
-          ? `<img src="${book.cover}" alt="${book.title}">`
+          ? `<img src="${book.cover}" alt="${book.title}" loading="lazy">`
           : `<div>${book.title}</div>`;
 
         card.innerHTML = `
@@ -120,16 +125,47 @@
       });
     }
 
-    function openReader(book) {
+    async function openReader(book) {
+      const bodyEl = document.getElementById('readerBody');
       document.getElementById('readerTitle').textContent = book.title;
       document.getElementById('readerAuthor').textContent = `${book.author} • ${book.genre}`;
-      document.getElementById('readerBody').textContent = book.content;
       document.getElementById('readerOverlay').classList.add('open');
       document.querySelector('.reader-content-wrap').scrollTop = 0;
+
+      // Обновляем URL с ID книги без перезагрузки страницы
+      history.replaceState(null, '', `?book=${book.id}`);
+
+      // Если текст уже есть в кэше или в старом формате books.json
+      if (textCache[book.id]) {
+        bodyEl.textContent = textCache[book.id];
+        return;
+      }
+      if (book.content) {
+        textCache[book.id] = book.content;
+        bodyEl.textContent = book.content;
+        return;
+      }
+
+      // Подгружаем текст по ссылке из libhub-storage
+      if (book.textUrl) {
+        bodyEl.textContent = '⏳ Загружаем текст книги...';
+        try {
+          const res = await fetch(book.textUrl + '?v=' + book.id);
+          if (!res.ok) throw new Error('Не удалось загрузить текст');
+          const text = await res.text();
+          textCache[book.id] = text;
+          bodyEl.textContent = text;
+        } catch (err) {
+          bodyEl.textContent = '❌ Ошибка загрузки текста книги. Проверь интернет и попробуй снова.';
+        }
+      } else {
+        bodyEl.textContent = 'Текст книги отсутствует.';
+      }
     }
 
     function closeReader() {
       document.getElementById('readerOverlay').classList.remove('open');
+      history.replaceState(null, '', window.location.pathname);
     }
 
     function changeFontSize(delta) {
