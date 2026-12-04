@@ -1,0 +1,66 @@
+/* Основные жанры */
+.genres-bar {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 14px 0 18px;
+  scrollbar-width: none;
+}
+
+.genres-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.genre-btn {
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+
+.genre-btn:hover,
+.genre-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+/* Поджанры */
+.subgenres-bar {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 0 0 16px;
+  margin-top: -6px;
+  scrollbar-width: none;
+}
+
+.subgenres-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.subgenre-btn {
+  background: rgba(59, 130, 246, 0.08);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.22);
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: 0.15s;
+}
+
+.subgenre-btn:hover,
+.subgenre-btn.active {
+  background: #2563eb;
+  color: #fff;
+  border-color: #2563eb;
+}
