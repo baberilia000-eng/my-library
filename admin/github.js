@@ -1,7 +1,8 @@
 const MAIN_REPO = 'baberilia000-eng/my-library';
 const STORAGE_REPO = 'baberilia000-eng/libhub-storage';
 const BRANCH = 'main';
-const API = 'https://github.com';
+const API = 'https://' + 'api.' + 'github.com';
+const RAW_HOST = 'https://' + 'raw.' + 'githubusercontent.com';
 
 function getToken() {
   return (localStorage.getItem('gh_token') || '').replace(/[^\x21-\x7E]/g, '').trim();
@@ -11,7 +12,7 @@ async function fetchBooksCatalog() {
   const token = getToken();
   if (!token) throw new Error('Токен пустой или содержит русские буквы');
 
-  const res = await fetch(`${API}/repos/${MAIN_REPO}/contents/books.json?ref=${BRANCH}&t=${Date.now()}`, {
+  const res = await fetch(API + '/repos/' + MAIN_REPO + '/contents/books.json?ref=' + BRANCH + '&t=' + Date.now(), {
     method: 'GET',
     headers: {
       'Authorization': 'Bearer ' + token
@@ -22,7 +23,7 @@ async function fetchBooksCatalog() {
   }
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Код ${res.status}: ${errText}`);
+    throw new Error('Код ' + res.status + ': ' + errText);
   }
   const file = await res.json();
   const parsed = JSON.parse(b64Decode(file.content));
@@ -41,7 +42,7 @@ async function saveBooksCatalog(books, sha, msg) {
     bodyObj.sha = sha;
   }
 
-  const res = await fetch(`${API}/repos/${MAIN_REPO}/contents/books.json`, {
+  const res = await fetch(API + '/repos/' + MAIN_REPO + '/contents/books.json', {
     method: 'PUT',
     headers: {
       'Authorization': 'Bearer ' + token,
@@ -51,7 +52,7 @@ async function saveBooksCatalog(books, sha, msg) {
   });
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Ошибка сохранения books.json (${res.status}): ${err}`);
+    throw new Error('Ошибка сохранения books.json (' + res.status + '): ' + err);
   }
   const data = await res.json();
   return data.content.sha;
@@ -59,7 +60,7 @@ async function saveBooksCatalog(books, sha, msg) {
 
 async function uploadToStorage(path, base64Content, msg) {
   const token = getToken();
-  const res = await fetch(`${API}/repos/${STORAGE_REPO}/contents/${path}`, {
+  const res = await fetch(API + '/repos/' + STORAGE_REPO + '/contents/' + path, {
     method: 'PUT',
     headers: {
       'Authorization': 'Bearer ' + token,
@@ -73,15 +74,15 @@ async function uploadToStorage(path, base64Content, msg) {
   });
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Ошибка загрузки ${path} (${res.status}): ${err}`);
+    throw new Error('Ошибка загрузки ' + path + ' (' + res.status + '): ' + err);
   }
-  return `https://githubusercontent.com{STORAGE_REPO}/${BRANCH}/${path}`;
+  return RAW_HOST + '/' + STORAGE_REPO + '/' + BRANCH + '/' + path;
 }
 
 async function deleteFromStorage(storageUrl) {
   if (!storageUrl) return;
   const token = getToken();
-  const prefix = `https://githubusercontent.com{STORAGE_REPO}/${BRANCH}/`;
+  const prefix = RAW_HOST + '/' + STORAGE_REPO + '/' + BRANCH + '/';
   let path = '';
 
   if (storageUrl.startsWith(prefix)) {
@@ -93,12 +94,12 @@ async function deleteFromStorage(storageUrl) {
   }
 
   try {
-    const getRes = await fetch(`${API}/repos/${STORAGE_REPO}/contents/${path}?ref=${BRANCH}`, {
+    const getRes = await fetch(API + '/repos/' + STORAGE_REPO + '/contents/' + path + '?ref=' + BRANCH, {
       headers: { 'Authorization': 'Bearer ' + token }
     });
     if (!getRes.ok) return;
     const fileInfo = await getRes.json();
-    await fetch(`${API}/repos/${STORAGE_REPO}/contents/${path}`, {
+    await fetch(API + '/repos/' + STORAGE_REPO + '/contents/' + path, {
       method: 'DELETE',
       headers: {
         'Authorization': 'Bearer ' + token,
