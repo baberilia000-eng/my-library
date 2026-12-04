@@ -1,19 +1,6 @@
 {
   "books": [
     {
-      "id": 1796430248745,
-      "title": "Jj",
-      "author": "Nn",
-      "genre": "Фантастика",
-      "subgenres": [
-        "Научная фантастика",
-        "Стимпанк"
-      ],
-      "cover": "",
-      "description": "Jjj",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796430248745.txt"
-    },
-    {
       "id": 1796429552219,
       "title": "Ппп",
       "author": "Ппп",
