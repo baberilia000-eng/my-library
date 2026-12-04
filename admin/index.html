@@ -32,7 +32,7 @@
 
   <div id="authBox" class="card">
     <label>Вставь токен доступа GitHub (нужно сделать один раз):</label>
-    <input type="password" id="tokenInput" placeholder="ghp_... или github_pat_...">
+    <input type="password" id="tokenInput" placeholder="ghp_...">
     <button class="btn" onclick="saveToken()">Войти в админку</button>
   </div>
 
@@ -72,7 +72,7 @@ const BRANCH = 'main';
 let booksData = [];
 let fileSha = '';
 
-function getToken() { return localStorage.getItem('gh_token') || ''; }
+function getToken() { return (localStorage.getItem('gh_token') || '').trim(); }
 
 function saveToken() {
   const val = document.getElementById('tokenInput').value.trim();
@@ -94,21 +94,6 @@ function b64Decode(str) {
   return decodeURIComponent(escape(atob(str.replace(/\n/g, ''))));
 }
 
-async function ghApi(path, method = 'GET', body = null) {
-  const opts = {
-    method,
-    headers: {
-      'Authorization': 'Bearer ' + getToken(),
-      'Accept': 'application/vnd.github+json',
-      'Content-Type': 'application/json'
-    }
-  };
-  if (body) opts.body = JSON.stringify(body);
-  const res = await fetch(`https://github.com{REPO}/contents/${path}?ref=${BRANCH}&t=${Date.now()}`, opts);
-  if (!res.ok) throw new Error('Ошибка доступа GitHub: ' + res.status);
-  return res.json();
-}
-
 async function init() {
   if (!getToken()) return;
   document.getElementById('authBox').classList.add('hidden');
@@ -118,13 +103,20 @@ async function init() {
 
 async function loadBooks() {
   try {
-    const file = await ghApi('books.json');
+    const res = await fetch(`https://github.com{REPO}/contents/books.json?ref=${BRANCH}`, {
+      headers: { 'Authorization': 'token ' + getToken(), 'Accept': 'application/vnd.github+json' }
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Код ${res.status}: ${errText}`);
+    }
+    const file = await res.json();
     fileSha = file.sha;
     const parsed = JSON.parse(b64Decode(file.content));
     booksData = parsed.books || [];
     renderList();
   } catch (e) {
-    document.getElementById('booksList').innerHTML = '<span style="color:#ef4444;">Неверный токен или ошибка сети. Нажми «Выйти» и проверь токен.</span>';
+    document.getElementById('booksList').innerHTML = `<span style="color:#ef4444;">Ошибка: ${e.message}<br>Нажми «Выйти» и проверь токен (нужна галочка repo).</span>`;
   }
 }
 
@@ -166,11 +158,12 @@ async function uploadCover(file) {
         const base64 = reader.result.split(',')[1];
         const ext = file.name.split('.').pop();
         const path = `covers/${Date.now()}.${ext}`;
-        await fetch(`https://github.com{REPO}/contents/${path}`, {
+        const res = await fetch(`https://github.com{REPO}/contents/${path}`, {
           method: 'PUT',
-          headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+          headers: { 'Authorization': 'token ' + getToken(), 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: 'Upload cover', content: base64, branch: BRANCH })
         });
+        if (!res.ok) throw new Error('Не удалось загрузить обложку: ' + res.status);
         resolve('/' + path);
       } catch (err) { reject(err); }
     };
@@ -211,7 +204,7 @@ async function addBook() {
     document.getElementById('bFile').value = '';
     status.textContent = '✅ Готово! Через 15 секунд книга появится на сайте.';
   } catch (e) {
-    status.textContent = '❌ Ошибка при сохранении: ' + e.message;
+    status.textContent = '❌ Ошибка: ' + e.message;
   } finally {
     btn.disabled = false;
   }
@@ -227,9 +220,10 @@ async function saveBooksJson(msg) {
   const newJson = JSON.stringify({ books: booksData }, null, 2);
   const res = await fetch(`https://github.com{REPO}/contents/books.json`, {
     method: 'PUT',
-    headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' },
+    headers: { 'Authorization': 'token ' + getToken(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: msg, content: b64Encode(newJson), sha: fileSha, branch: BRANCH })
   });
+  if (!res.ok) throw new Error('Ошибка сохранения books.json: ' + res.status);
   const data = await res.json();
   fileSha = data.content.sha;
   renderList();
