@@ -1,8 +1,5 @@
 let allBooks = [];
-let fontSize = 18;
-const textCache = {};
 
-// Состояние фильтров
 const filterState = {
   genre: 'all',
   subgenre: 'all',
@@ -37,8 +34,15 @@ function initFilterOptions() {
   const genres = typeof GENRES_MAP !== 'undefined' ? Object.keys(GENRES_MAP) : [...new Set(allBooks.map(b => b.genre))];
 
   genres.forEach(g => {
-    genreSel.insertAdjacentHTML('beforeend', `<option value="${g}">${g}</option>`);
-    exSel.insertAdjacentHTML('beforeend', `<option value="${g}">${g}</option>`);
+    const opt1 = document.createElement('option');
+    opt1.value = g;
+    opt1.textContent = g;
+    genreSel.appendChild(opt1);
+
+    const opt2 = document.createElement('option');
+    opt2.value = g;
+    opt2.textContent = g;
+    exSel.appendChild(opt2);
   });
 }
 
@@ -55,7 +59,10 @@ function onModalGenreChange() {
 
   subRow.classList.remove('hidden');
   GENRES_MAP[genre].forEach(sub => {
-    subSel.insertAdjacentHTML('beforeend', `<option value="${sub}">${sub}</option>`);
+    const opt = document.createElement('option');
+    opt.value = sub;
+    opt.textContent = sub;
+    subSel.appendChild(opt);
   });
 }
 
@@ -134,7 +141,6 @@ function renderBooks() {
     return true;
   });
 
-  // Сортировка
   if (filterState.sort === 'oldest') {
     filtered = [...filtered].reverse();
   } else if (filterState.sort === 'alpha') {
@@ -154,87 +160,83 @@ function renderBooks() {
     card.className = 'book-card';
     card.onclick = () => { window.location.href = 'book.html?id=' + book.id; };
 
-    const coverHtml = book.cover
-      ? `<img src="${book.cover}" alt="${book.title}" loading="lazy">`
-      : `<div class="cover-stub">
-           <span class="stub-genre">${book.genre || ''}</span>
-           <span class="stub-title">${book.title}</span>
-           <span class="stub-author">${book.author}</span>
-         </div>`;
+    const coverWrap = document.createElement('div');
+    coverWrap.className = 'book-cover';
 
-    const subsHtml = (book.subgenres && book.subgenres.length)
-      ? `<div class="book-subs">${book.subgenres.map(s => `<span>${s}</span>`).join('')}</div>`
-      : '';
+    if (book.cover) {
+      const img = document.createElement('img');
+      img.src = toFastCdnUrl(book.cover);
+      img.alt = book.title;
+      img.loading = 'lazy';
+      img.onerror = () => {
+        if (img.src !== book.cover) img.src = book.cover;
+      };
+      coverWrap.appendChild(img);
+    } else {
+      const stub = document.createElement('div');
+      stub.className = 'cover-stub';
 
-    card.innerHTML = `
-      <div class="book-cover">${coverHtml}</div>
-      <div class="book-body">
-        <div class="book-genre">${book.genre || 'Книга'}</div>
-        <div class="book-title">${book.title}</div>
-        <div class="book-author">${book.author}</div>
-        ${subsHtml}
-        <div class="book-desc">${book.description || ''}</div>
-        <button class="read-btn">Читать онлайн</button>
-      </div>
-    `;
+      const sGenre = document.createElement('span');
+      sGenre.className = 'stub-genre';
+      sGenre.textContent = book.genre || '';
 
-    card.querySelector('.read-btn').addEventListener('click', (e) => {
+      const sTitle = document.createElement('span');
+      sTitle.className = 'stub-title';
+      sTitle.textContent = book.title;
+
+      const sAuthor = document.createElement('span');
+      sAuthor.className = 'stub-author';
+      sAuthor.textContent = book.author;
+
+      stub.append(sGenre, sTitle, sAuthor);
+      coverWrap.appendChild(stub);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'book-body';
+
+    const genreEl = document.createElement('div');
+    genreEl.className = 'book-genre';
+    genreEl.textContent = book.genre || 'Книга';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'book-title';
+    titleEl.textContent = book.title;
+
+    const authorEl = document.createElement('div');
+    authorEl.className = 'book-author';
+    authorEl.textContent = book.author;
+
+    body.append(genreEl, titleEl, authorEl);
+
+    if (book.subgenres && book.subgenres.length) {
+      const subsEl = document.createElement('div');
+      subsEl.className = 'book-subs';
+      book.subgenres.forEach(s => {
+        const span = document.createElement('span');
+        span.textContent = s;
+        subsEl.appendChild(span);
+      });
+      body.appendChild(subsEl);
+    }
+
+    const descEl = document.createElement('div');
+    descEl.className = 'book-desc';
+    descEl.textContent = book.description || '';
+
+    const readBtn = document.createElement('button');
+    readBtn.className = 'read-btn';
+    readBtn.textContent = 'Читать онлайн';
+    readBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       openReader(book);
     });
+
+    body.append(descEl, readBtn);
+    card.append(coverWrap, body);
     fragment.appendChild(card);
   });
   grid.appendChild(fragment);
-}
-
-async function openReader(book) {
-  const bodyEl = document.getElementById('readerBody');
-  const subsLine = (book.subgenres && book.subgenres.length) ? ` (${book.subgenres.join(', ')})` : '';
-  document.getElementById('readerTitle').textContent = book.title;
-  document.getElementById('readerAuthor').textContent = `${book.author} • ${book.genre}${subsLine}`;
-  document.getElementById('readerOverlay').classList.add('open');
-  document.querySelector('.reader-content-wrap').scrollTop = 0;
-
-  history.replaceState(null, '', `?book=${book.id}`);
-
-  if (textCache[book.id]) {
-    bodyEl.textContent = textCache[book.id];
-    return;
-  }
-  if (book.content) {
-    textCache[book.id] = book.content;
-    bodyEl.textContent = book.content;
-    return;
-  }
-
-  if (book.textUrl) {
-    bodyEl.textContent = '⏳ Загружаем текст книги...';
-    try {
-      const res = await fetch(book.textUrl + '?v=' + book.id);
-      if (!res.ok) throw new Error('Не удалось загрузить текст');
-      const text = await res.text();
-      textCache[book.id] = text;
-      bodyEl.textContent = text;
-    } catch (err) {
-      bodyEl.textContent = '❌ Ошибка загрузки текста книги. Проверь интернет и попробуй снова.';
-    }
-  } else {
-    bodyEl.textContent = 'Текст книги отсутствует.';
-  }
-}
-
-function closeReader() {
-  document.getElementById('readerOverlay').classList.remove('open');
-  history.replaceState(null, '', window.location.pathname);
-}
-
-function changeFontSize(delta) {
-  fontSize = Math.min(28, Math.max(14, fontSize + delta));
-  document.getElementById('readerBody').style.fontSize = fontSize + 'px';
-}
-
-function toggleTheme() {
-  document.getElementById('readerOverlay').classList.toggle('sepia');
 }
 
 document.getElementById('searchInput').addEventListener('input', renderBooks);
