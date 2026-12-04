@@ -1,33 +1,6 @@
 {
   "books": [
     {
-      "id": 1796429552219,
-      "title": "Ппп",
-      "author": "Ппп",
-      "genre": "Фэнтези",
-      "subgenres": [
-        "Боевое фэнтези",
-        "Бояръ-аниме"
-      ],
-      "cover": "",
-      "description": "Ккпрп",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796429552219.txt"
-    },
-    {
-      "id": 1796422067756,
-      "title": "Jeje",
-      "author": "Djdj",
-      "genre": "Детектив и триллер",
-      "subgenres": [
-        "Судебный детектив",
-        "Нуар",
-        "Криминал"
-      ],
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796422067756.jpg",
-      "description": "Ejn",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796422067756.txt"
-    },
-    {
       "id": 1796418516985,
       "title": "Неро",
       "author": "Неро",
