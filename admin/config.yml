@@ -1,0 +1,26 @@
+backend:
+  name: github
+  repo: baberilia000-eng/my-library
+  branch: main
+
+media_folder: "covers"
+public_folder: "/covers"
+
+collections:
+  - name: "library"
+    label: "Библиотека"
+    files:
+      - name: "books"
+        label: "Список книг"
+        file: "books.json"
+        fields:
+          - name: "books"
+            label: "Книги"
+            widget: "list"
+            fields:
+              - {label: "Название", name: "title", widget: "string"}
+              - {label: "Автор", name: "author", widget: "string"}
+              - {label: "Жанр", name: "genre", widget: "string"}
+              - {label: "Обложка", name: "cover", widget: "image", required: false}
+              - {label: "Описание", name: "description", widget: "text", required: false}
+              - {label: "Текст книги", name: "content", widget: "text"}
