@@ -4,7 +4,6 @@ const BRANCH = 'main';
 const API = 'https://github.com';
 
 function getToken() {
-  // Убираем любые пробелы, переносы строк и не-латинские символы
   return (localStorage.getItem('gh_token') || '').replace(/[^\x21-\x7E]/g, '').trim();
 }
 
