@@ -114,7 +114,7 @@ function updateFilterBadge() {
   const badge = document.getElementById('filterCountBadge');
   if (count > 0) {
     btn.classList.add('has-filters');
-    badge.textContent = `(${count})`;
+    badge.textContent = count;
   } else {
     btn.classList.remove('has-filters');
     badge.textContent = '';
@@ -208,31 +208,6 @@ function renderBooks() {
     authorEl.textContent = book.author;
 
     body.append(genreEl, titleEl, authorEl);
-
-    if (book.subgenres && book.subgenres.length) {
-      const subsEl = document.createElement('div');
-      subsEl.className = 'book-subs';
-      book.subgenres.forEach(s => {
-        const span = document.createElement('span');
-        span.textContent = s;
-        subsEl.appendChild(span);
-      });
-      body.appendChild(subsEl);
-    }
-
-    const descEl = document.createElement('div');
-    descEl.className = 'book-desc';
-    descEl.textContent = book.description || '';
-
-    const readBtn = document.createElement('button');
-    readBtn.className = 'read-btn';
-    readBtn.textContent = 'Читать онлайн';
-    readBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openReader(book);
-    });
-
-    body.append(descEl, readBtn);
     card.append(coverWrap, body);
     fragment.appendChild(card);
   });
