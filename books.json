@@ -1,6 +1,19 @@
 {
   "books": [
     {
+      "id": 1796409886858,
+      "title": "Yyy",
+      "author": "Uhh",
+      "genre": "Фэнтези",
+      "subgenres": [
+        "Боевое фэнтези",
+        "Бояръ-аниме"
+      ],
+      "cover": "",
+      "description": "Jjhh",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796409886858.txt"
+    },
+    {
       "id": 1796409865526,
       "title": "Ndj",
       "author": "Jjsj",
