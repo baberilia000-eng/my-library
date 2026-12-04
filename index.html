@@ -35,16 +35,18 @@
         <button class="menu-btn" onclick="openSidebar()" aria-label="Меню">☰</button>
         <div class="logo">📚 LIB<span>HUB</span></div>
       </div>
-      <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Поиск по названию, автору...">
+      <div class="header-search-row">
+        <div class="search-box">
+          <input type="text" id="searchInput" placeholder="Поиск по названию, автору...">
+        </div>
+        <button class="filter-open-btn header-filter-btn" id="filterOpenBtn" onclick="openFilterModal()" title="Фильтр">
+          ⚙️ <span class="filter-btn-label">Фильтр</span> <span id="filterCountBadge"></span>
+        </button>
       </div>
     </header>
 
     <div class="toolbar">
       <div class="books-count" id="booksCount">Загрузка...</div>
-      <button class="filter-open-btn" id="filterOpenBtn" onclick="openFilterModal()">
-        ⚙️ Подобрать книги <span id="filterCountBadge"></span>
-      </button>
     </div>
 
     <div class="books-grid" id="booksGrid"></div>
