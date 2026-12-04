@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Бесплатная цифровая библиотека LIBHUB. Читайте фантастику, классику, ужасы, прозу и фанфики онлайн.">
   <title>Цифровая Библиотека — Читать онлайн</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/filters.css">
@@ -15,19 +16,58 @@
     <header>
       <div class="logo">📚 LIB<span>HUB</span></div>
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="Поиск по названию, автору или тегу...">
+        <input type="text" id="searchInput" placeholder="Поиск по названию, автору...">
       </div>
     </header>
 
-    <!-- Полоска основных жанров -->
-    <div class="genres-bar" id="genresBar">
-      <button class="genre-btn active" data-genre="all">Все книги</button>
+    <div class="toolbar">
+      <div class="books-count" id="booksCount">Загрузка...</div>
+      <button class="filter-open-btn" id="filterOpenBtn" onclick="openFilterModal()">
+        ⚙️ Подобрать книги <span id="filterCountBadge"></span>
+      </button>
     </div>
 
-    <!-- Полоска поджанров (появляется при выборе жанра) -->
-    <div class="subgenres-bar hidden" id="subgenresBar"></div>
-
     <div class="books-grid" id="booksGrid"></div>
+  </div>
+
+  <!-- Модальное окно подбора книг (в стиле Author.Today) -->
+  <div class="filter-modal" id="filterModal">
+    <div class="filter-modal-header">
+      <h2>Подобрать книги</h2>
+      <button class="filter-close-btn" onclick="closeFilterModal()">✕</button>
+    </div>
+    <div class="filter-modal-body">
+      <div class="filter-row">
+        <label>Жанр</label>
+        <select id="fGenre" onchange="onModalGenreChange()">
+          <option value="all">Любой жанр</option>
+        </select>
+      </div>
+      <div class="filter-row hidden" id="fSubgenreRow">
+        <label>Поджанр</label>
+        <select id="fSubgenre">
+          <option value="all">Любой поджанр</option>
+        </select>
+      </div>
+      <div class="filter-row">
+        <label>Исключить жанр</label>
+        <select id="fExclude">
+          <option value="none">Ничего не исключать</option>
+        </select>
+      </div>
+      <div class="filter-row">
+        <label>Сортировать</label>
+        <select id="fSort">
+          <option value="newest">Сначала новые</option>
+          <option value="oldest">Сначала старые</option>
+          <option value="alpha">По названию (А–Я)</option>
+        </select>
+      </div>
+    </div>
+    <div class="filter-modal-footer">
+      <button class="btn-reset" onclick="resetFilters()">Сбросить</button>
+      <button class="btn-apply" onclick="applyFilters()">Подобрать</button>
+    </div>
   </div>
 
   <!-- Окно встроенной читалки -->
@@ -50,213 +90,6 @@
   </div>
 
   <script src="admin/genres.js"></script>
-  <script>
-    let allBooks = [];
-    let activeGenre = 'all';
-    let activeSubgenre = 'all';
-    let fontSize = 18;
-    const textCache = {};
-
-    async function loadBooks() {
-      try {
-        const res = await fetch('books.json?v=' + Date.now());
-        if (!res.ok) throw new Error('Ошибка чтения books.json');
-
-        const data = await res.json();
-        allBooks = data.books || [];
-        buildGenres();
-        renderBooks();
-
-        const bookId = new URLSearchParams(window.location.search).get('book');
-        if (bookId) {
-          const target = allBooks.find(b => String(b.id) === String(bookId));
-          if (target) openReader(target);
-        }
-      } catch (err) {
-        console.error(err);
-        document.getElementById('booksGrid').innerHTML = '<p style="color:#94a3b8;">Пока нет загруженных книг.</p>';
-      }
-    }
-
-    function buildGenres() {
-      const existingGenres = new Set(allBooks.map(b => b.genre).filter(Boolean));
-      const bar = document.getElementById('genresBar');
-
-      existingGenres.forEach(genre => {
-        const btn = document.createElement('button');
-        btn.className = 'genre-btn';
-        btn.textContent = genre;
-        btn.onclick = () => selectGenre(genre, btn);
-        bar.appendChild(btn);
-      });
-
-      bar.querySelector('[data-genre="all"]').onclick = (e) => {
-        selectGenre('all', e.target);
-      };
-    }
-
-    function selectGenre(genre, btnEl) {
-      document.querySelectorAll('#genresBar .genre-btn').forEach(b => b.classList.remove('active'));
-      btnEl.classList.add('active');
-      activeGenre = genre;
-      activeSubgenre = 'all';
-      buildSubgenres(genre);
-      renderBooks();
-    }
-
-    function buildSubgenres(genre) {
-      const subBar = document.getElementById('subgenresBar');
-      subBar.innerHTML = '';
-
-      if (genre === 'all') {
-        subBar.classList.add('hidden');
-        return;
-      }
-
-      const subsSet = new Set();
-      if (typeof GENRES_MAP !== 'undefined' && GENRES_MAP[genre]) {
-        GENRES_MAP[genre].forEach(s => subsSet.add(s));
-      }
-      allBooks.filter(b => b.genre === genre).forEach(b => {
-        (b.subgenres || []).forEach(s => subsSet.add(s));
-      });
-
-      if (!subsSet.size) {
-        subBar.classList.add('hidden');
-        return;
-      }
-
-      subBar.classList.remove('hidden');
-
-      const allBtn = document.createElement('button');
-      allBtn.className = 'subgenre-btn active';
-      allBtn.textContent = 'Все поджанры';
-      allBtn.onclick = () => selectSubgenre('all', allBtn);
-      subBar.appendChild(allBtn);
-
-      subsSet.forEach(sub => {
-        const btn = document.createElement('button');
-        btn.className = 'subgenre-btn';
-        btn.textContent = sub;
-        btn.onclick = () => selectSubgenre(sub, btn);
-        subBar.appendChild(btn);
-      });
-    }
-
-    function selectSubgenre(sub, btnEl) {
-      document.querySelectorAll('#subgenresBar .subgenre-btn').forEach(b => b.classList.remove('active'));
-      btnEl.classList.add('active');
-      activeSubgenre = sub;
-      renderBooks();
-    }
-
-    function renderBooks() {
-      const query = document.getElementById('searchInput').value.toLowerCase().trim();
-      const grid = document.getElementById('booksGrid');
-      grid.innerHTML = '';
-
-      const filtered = allBooks.filter(book => {
-        const matchGenre = activeGenre === 'all' || book.genre === activeGenre;
-        const bookSubs = book.subgenres || [];
-        const matchSub = activeSubgenre === 'all' || bookSubs.includes(activeSubgenre);
-        const matchText = !query ||
-          book.title.toLowerCase().includes(query) ||
-          book.author.toLowerCase().includes(query) ||
-          bookSubs.some(s => s.toLowerCase().includes(query));
-
-        return matchGenre && matchSub && matchText;
-      });
-
-      if (!filtered.length) {
-        grid.innerHTML = '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">По выбранному фильтру книг пока нет.</p>';
-        return;
-      }
-
-      filtered.forEach(book => {
-        const card = document.createElement('div');
-        card.className = 'book-card';
-        card.onclick = () => openReader(book);
-
-        const coverHtml = book.cover
-          ? `<img src="${book.cover}" alt="${book.title}" loading="lazy">`
-          : `<div class="cover-stub">
-               <span class="stub-genre">${book.genre || ''}</span>
-               <span class="stub-title">${book.title}</span>
-               <span class="stub-author">${book.author}</span>
-             </div>`;
-
-        const subsHtml = (book.subgenres && book.subgenres.length)
-          ? `<div class="book-subs">${book.subgenres.map(s => `<span>${s}</span>`).join('')}</div>`
-          : '';
-
-        card.innerHTML = `
-          <div class="book-cover">${coverHtml}</div>
-          <div class="book-body">
-            <div class="book-genre">${book.genre || 'Книга'}</div>
-            <div class="book-title">${book.title}</div>
-            <div class="book-author">${book.author}</div>
-            ${subsHtml}
-            <div class="book-desc">${book.description || ''}</div>
-            <button class="read-btn">Читать онлайн</button>
-          </div>
-        `;
-        grid.appendChild(card);
-      });
-    }
-
-    async function openReader(book) {
-      const bodyEl = document.getElementById('readerBody');
-      const subsLine = (book.subgenres && book.subgenres.length) ? ` (${book.subgenres.join(', ')})` : '';
-      document.getElementById('readerTitle').textContent = book.title;
-      document.getElementById('readerAuthor').textContent = `${book.author} • ${book.genre}${subsLine}`;
-      document.getElementById('readerOverlay').classList.add('open');
-      document.querySelector('.reader-content-wrap').scrollTop = 0;
-
-      history.replaceState(null, '', `?book=${book.id}`);
-
-      if (textCache[book.id]) {
-        bodyEl.textContent = textCache[book.id];
-        return;
-      }
-      if (book.content) {
-        textCache[book.id] = book.content;
-        bodyEl.textContent = book.content;
-        return;
-      }
-
-      if (book.textUrl) {
-        bodyEl.textContent = '⏳ Загружаем текст книги...';
-        try {
-          const res = await fetch(book.textUrl + '?v=' + book.id);
-          if (!res.ok) throw new Error('Не удалось загрузить текст');
-          const text = await res.text();
-          textCache[book.id] = text;
-          bodyEl.textContent = text;
-        } catch (err) {
-          bodyEl.textContent = '❌ Ошибка загрузки текста книги. Проверь интернет и попробуй снова.';
-        }
-      } else {
-        bodyEl.textContent = 'Текст книги отсутствует.';
-      }
-    }
-
-    function closeReader() {
-      document.getElementById('readerOverlay').classList.remove('open');
-      history.replaceState(null, '', window.location.pathname);
-    }
-
-    function changeFontSize(delta) {
-      fontSize = Math.min(28, Math.max(14, fontSize + delta));
-      document.getElementById('readerBody').style.fontSize = fontSize + 'px';
-    }
-
-    function toggleTheme() {
-      document.getElementById('readerOverlay').classList.toggle('sepia');
-    }
-
-    document.getElementById('searchInput').addEventListener('input', renderBooks);
-
-    loadBooks();
-  </script>
+  <script src="js/app.js"></script>
 </body>
 </html>
