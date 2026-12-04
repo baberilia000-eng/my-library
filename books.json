@@ -1,15 +1,6 @@
 {
   "books": [
     {
-      "id": 1796405714816,
-      "title": "Ььь",
-      "author": "Ьь",
-      "genre": "Ллл",
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796405714816.jpg",
-      "description": "Ллл",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796405714816.txt"
-    },
-    {
       "id": 1796405555402,
       "title": "Гг",
       "author": "Гг",
