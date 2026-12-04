@@ -1,19 +1,6 @@
 {
   "books": [
     {
-      "id": 1796411301890,
-      "title": "Hehh",
-      "author": "Hehsh",
-      "genre": "Поэзия и стихи",
-      "subgenres": [
-        "Рок-поэзия и тексты песен",
-        "Басни"
-      ],
-      "cover": "",
-      "description": "Shhhs",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796411301890.txt"
-    },
-    {
       "id": 1796409886858,
       "title": "Yyy",
       "author": "Uhh",
