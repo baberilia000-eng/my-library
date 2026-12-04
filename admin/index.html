@@ -5,6 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>LIBHUB — Админка</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    select {
+      width: 100%;
+      background: #0f1115;
+      border: 1px solid #2a2f3a;
+      color: #f3f4f6;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+    select:focus {
+      border-color: #3b82f6;
+    }
+    .subgenres-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .sub-chip {
+      background: #0f1115;
+      border: 1px solid #2a2f3a;
+      color: #9ca3af;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.15s;
+    }
+    .sub-chip.active {
+      background: #3b82f6;
+      border-color: #3b82f6;
+      color: #fff;
+      font-weight: 600;
+    }
+  </style>
 </head>
 <body>
 <div class="wrap">
@@ -19,20 +58,35 @@
   <div id="adminBox" class="hidden">
     <div class="card">
       <h2 style="font-size:18px;margin-bottom:10px;">➕ Добавить новую книгу</h2>
+      
       <label>Название книги *</label>
-      <input type="text" id="bTitle" placeholder="Например: Мастер и Маргарита">
+      <input type="text" id="bTitle" placeholder="Например: Метро 2033">
+      
       <label>Автор *</label>
-      <input type="text" id="bAuthor" placeholder="Например: Михаил Булгаков">
-      <label>Жанр *</label>
-      <input type="text" id="bGenre" placeholder="Например: Фантастика">
+      <input type="text" id="bAuthor" placeholder="Например: Дмитрий Глуховский">
+      
+      <label>Основной жанр *</label>
+      <select id="bGenre" onchange="renderSubgenres()">
+        <option value="">— Выбери основной жанр —</option>
+      </select>
+
+      <div id="subgenresWrap" class="hidden">
+        <label>Поджанры (выбери до 3 штук):</label>
+        <div class="subgenres-grid" id="subgenresList"></div>
+      </div>
+
       <label>Обложка (сожмётся автоматически до ~50 КБ)</label>
       <input type="file" id="bCover" accept="image/*">
+      
       <label>Краткое описание</label>
       <textarea id="bDesc" style="min-height:70px;" placeholder="О чём эта книга..."></textarea>
+      
       <label>Загрузить файл книги (.txt или .fb2) — текст подставится сам:</label>
       <input type="file" id="bFile" accept=".txt,.fb2" onchange="handleBookFile(this)">
+      
       <label>Текст книги *</label>
       <textarea id="bContent" placeholder="Вставь текст книги или выбери файл выше..."></textarea>
+      
       <button class="btn" id="pubBtn" onclick="addBook()">Опубликовать книгу</button>
       <div class="status" id="statusMsg"></div>
     </div>
@@ -47,10 +101,72 @@
 </div>
 
 <script src="utils.js"></script>
-<script src="github.js"></script>
+<script src="github.js?v=5"></script>
 <script>
+// Справочник жанров и поджанров
+const GENRES_MAP = {
+  'Ужасы и мистика': ['Хоррор', 'Психологический триллер', 'Сверхъестественное', 'Выживание', 'Городские легенды', 'Зомби-апокалипсис', 'Демоны и призраки'],
+  'Фантастика': ['Постапокалипсис', 'Киберпанк', 'Космическая фантастика', 'Научная фантастика', 'Антиутопия', 'Хронофантастика', 'Боевая фантастика'],
+  'Фэнтези': ['Тёмное фэнтези', 'Городское фэнтези', 'Попаданцы', 'ЛитРПГ', 'Боевое фэнтези', 'Славянское фэнтези', 'Магическая академия'],
+  'Детектив и триллер': ['Криминал', 'Нуар', 'Шпионский детектив', 'Маньяки и расследования', 'Мистический детектив', 'Остросюжетный триллер'],
+  'Приключения и боевик': ['Выживание в дикой природе', 'Морские приключения', 'Военный боевик', 'Сталкеры и аномалии', 'Исторические приключения'],
+  'Проза и драма': ['Современная проза', 'Психологическая драма', 'Реализм', 'Классика', 'Философская проза', 'Антивоенная проза'],
+  'Романтика': ['Современный любовный роман', 'Фэнтези-романтика', 'Драма отношений', 'Исторический роман'],
+  'Нон-фикшн и обучение': ['Программирование и IT', 'ИИ и нейросети', 'Психология', 'Саморазвитие', 'Научпоп', 'История']
+};
+
+let selectedSubgenres = [];
 let booksData = [];
 let fileSha = '';
+
+// Заполняем выпадающий список основных жанров при загрузке
+function initGenresSelect() {
+  const select = document.getElementById('bGenre');
+  Object.keys(GENRES_MAP).forEach(genre => {
+    const opt = document.createElement('option');
+    opt.value = genre;
+    opt.textContent = genre;
+    select.appendChild(opt);
+  });
+}
+
+// Показываем кнопки поджанров при выборе основного жанра
+function renderSubgenres() {
+  const genre = document.getElementById('bGenre').value;
+  const wrap = document.getElementById('subgenresWrap');
+  const list = document.getElementById('subgenresList');
+  selectedSubgenres = [];
+  list.innerHTML = '';
+
+  if (!genre || !GENRES_MAP[genre]) {
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  GENRES_MAP[genre].forEach(sub => {
+    const chip = document.createElement('div');
+    chip.className = 'sub-chip';
+    chip.textContent = sub;
+    chip.onclick = () => toggleSubgenre(sub, chip);
+    list.appendChild(chip);
+  });
+}
+
+function toggleSubgenre(sub, chipEl) {
+  const idx = selectedSubgenres.indexOf(sub);
+  if (idx !== -1) {
+    selectedSubgenres.splice(idx, 1);
+    chipEl.classList.remove('active');
+  } else {
+    if (selectedSubgenres.length >= 3) {
+      alert('Можно выбрать максимум 3 поджанра!');
+      return;
+    }
+    selectedSubgenres.push(sub);
+    chipEl.classList.add('active');
+  }
+}
 
 function saveToken() {
   const val = document.getElementById('tokenInput').value.trim();
@@ -65,6 +181,7 @@ function logout() {
 }
 
 async function init() {
+  initGenresSelect();
   if (!getToken()) return;
   document.getElementById('authBox').classList.add('hidden');
   document.getElementById('adminBox').classList.remove('hidden');
@@ -81,12 +198,15 @@ async function init() {
 function renderList() {
   const box = document.getElementById('booksList');
   if (!booksData.length) { box.innerHTML = 'Книг пока нет'; return; }
-  box.innerHTML = booksData.map((b, i) => `
-    <div class="book-item">
-      <div><b>${b.title}</b><br><small style="color:#9ca3af;">${b.author} • ${b.genre} • ID: ${b.id}</small></div>
-      <button class="btn btn-red" onclick="deleteBook(${i})">Удалить</button>
-    </div>
-  `).join('');
+  box.innerHTML = booksData.map((b, i) => {
+    const subsText = (b.subgenres && b.subgenres.length) ? ` (${b.subgenres.join(', ')})` : '';
+    return `
+      <div class="book-item">
+        <div><b>${b.title}</b><br><small style="color:#9ca3af;">${b.author} • ${b.genre}${subsText}</small></div>
+        <button class="btn btn-red" onclick="deleteBook(${i})">Удалить</button>
+      </div>
+    `;
+  }).join('');
 }
 
 async function handleBookFile(input) {
@@ -106,12 +226,14 @@ async function handleBookFile(input) {
 async function addBook() {
   const title = document.getElementById('bTitle').value.trim();
   const author = document.getElementById('bAuthor').value.trim();
-  const genre = document.getElementById('bGenre').value.trim();
+  const genre = document.getElementById('bGenre').value;
   const description = document.getElementById('bDesc').value.trim();
   const content = document.getElementById('bContent').value.trim();
   const coverFile = document.getElementById('bCover').files[0];
 
-  if (!title || !author || !content) return alert('Заполни название, автора и текст книги!');
+  if (!title || !author || !genre || !content) {
+    return alert('Заполни название, автора, основной жанр и текст книги!');
+  }
 
   const btn = document.getElementById('pubBtn');
   const status = document.getElementById('statusMsg');
@@ -131,10 +253,20 @@ async function addBook() {
     const textUrl = await uploadToStorage(`texts/${id}.txt`, b64Encode(content), `Text ${id}`);
 
     status.textContent = 'Обновляем каталог...';
-    booksData.unshift({ id, title, author, genre: genre || 'Книга', cover, description, textUrl });
+    booksData.unshift({
+      id,
+      title,
+      author,
+      genre,
+      subgenres: [...selectedSubgenres],
+      cover,
+      description,
+      textUrl
+    });
     fileSha = await saveBooksCatalog(booksData, fileSha, `Добавлена книга: ${title}`);
 
     ['bTitle', 'bAuthor', 'bGenre', 'bDesc', 'bContent', 'bCover', 'bFile'].forEach(el => document.getElementById(el).value = '');
+    renderSubgenres();
     renderList();
     status.textContent = '✅ Готово! Книга опубликована.';
   } catch (e) {
