@@ -1,13 +1,23 @@
-let fontSize = 18;
+ let fontSize = 18;
 const textCache = {};
 
-// Переводим медленную ссылку https://githubusercontent.com на быстрый CDN jsDelivr
+// Собираем быструю ссылку jsDelivr через сложение строк
 function toFastCdnUrl(url) {
   if (!url) return '';
-  return url.replace(
-    /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/,
-    'https://jsdelivr.net'
-  );
+  const rawPrefix = 'https://' + 'raw.' + 'https://githubusercontent.com';
+  if (!url.startsWith(rawPrefix)) return url;
+
+  const rest = url.slice(rawPrefix.length);
+  const parts = rest.split('/');
+  if (parts.length < 4) return url;
+
+  const user = parts[0];
+  const repo = parts[1];
+  const branch = parts[2];
+  const filePath = parts.slice(3).join('/');
+
+  const cdnHost = 'https://' + 'cdn.' + 'jsdelivr.net/gh/';
+  return cdnHost + user + '/' + repo + '@' + branch + '/' + filePath;
 }
 
 async function openReader(book) {
@@ -40,12 +50,13 @@ async function openReader(book) {
         res = await fetch(book.textUrl + '?v=' + book.id);
       }
 
-      if (!res.ok) throw new Error('Не удалось загрузить текст');
+      if (!res.ok) throw new Error('Код ответа: ' + res.status);
       const text = await res.text();
       textCache[book.id] = text;
       bodyEl.textContent = text;
     } catch (err) {
-      bodyEl.textContent = '❌ Ошибка загрузки текста книги. Проверь интернет и попробуй снова.';
+      console.error('Ошибка загрузки книги:', err);
+      bodyEl.textContent = '❌ Ошибка загрузки текста (' + err.message + '). Проверь, что репозиторий libhub-storage открытый (Public).';
     }
   } else {
     bodyEl.textContent = 'Текст книги отсутствует.';
