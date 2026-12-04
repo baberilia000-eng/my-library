@@ -108,3 +108,36 @@ function renderBook(book) {
 }
 
 loadBook();
+/* --- ФИКС СКРОЛЛА ЧИТАЛКИ (JS) --- */
+(function fixReaderScroll() {
+  // Ищем контейнер читалки по самым частым именам
+  const reader = document.getElementById('reader-container') 
+              || document.getElementById('reader') 
+              || document.querySelector('.reader, .reader-container');
+
+  if (!reader) return; // Если читалки нет на странице — выходим
+
+  let originalScrollY = 0;
+
+  // Если у тебя уже есть функция openReader — оборачиваем её
+  if (typeof window.openReader === 'function') {
+    const oldOpen = window.openReader;
+    window.openReader = function(...args) {
+      originalScrollY = window.scrollY;
+      document.body.classList.add('reader-open');
+      reader.scrollTop = 0; // Сбрасываем скролл в начало книги
+      return oldOpen.apply(this, args);
+    };
+  }
+
+  // Если у тебя уже есть функция closeReader — оборачиваем её
+  if (typeof window.closeReader === 'function') {
+    const oldClose = window.closeReader;
+    window.closeReader = function(...args) {
+      document.body.classList.remove('reader-open');
+      // Возвращаем страницу на то место, где пользователь был до открытия книги
+      window.scrollTo(0, originalScrollY); 
+      return oldClose.apply(this, args);
+    };
+  }
+})();
