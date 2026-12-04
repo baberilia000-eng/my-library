@@ -1,18 +1,14 @@
 {
   "books": [
     {
-      "id": 1796409865526,
-      "title": "Ndj",
-      "author": "Jjsj",
+      "id": 1796411989423,
+      "title": "Ejj",
+      "author": "Nsne",
       "genre": "Фэнтези",
-      "subgenres": [
-        "ЛитРПГ / РеалРПГ",
-        "Боевое фэнтези",
-        "Бояръ-аниме"
-      ],
+      "subgenres": [],
       "cover": "",
-      "description": "Ejjejk",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796409865526.txt"
+      "description": "Snn",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796411989423.txt"
     }
   ]
 }
