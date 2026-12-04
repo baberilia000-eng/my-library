@@ -262,3 +262,32 @@
     width: 100%;
   }
 }
+/* --- ФИКС СКРОЛЛА ЧИТАЛКИ --- */
+#reader-container,
+#reader,
+.reader,
+.reader-container {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  z-index: 9999 !important;
+  background-color: #0b0e14 !important; /* Цвет фона читалки */
+  padding: 20px !important;
+  box-sizing: border-box !important;
+}
+
+/* Скрываем карточку книги, когда открыта читалка */
+body.reader-open .bp-layout,
+body.reader-open .book-card {
+  display: none !important;
+}
+
+/* Блокируем скролл у всей страницы, пока открыта читалка */
+body.reader-open {
+  overflow: hidden !important;
+  position: static !important; /* На случай, если JS что-то накрутил */
+}
