@@ -94,14 +94,14 @@
   font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 0.8px;
-  color: #60a5fa;
+  color: var(--accent-light);
   opacity: 0.9;
 }
 
 .stub-title {
   font-size: 15px;
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--text);
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 4;
@@ -112,7 +112,7 @@
 .stub-author {
   font-size: 11px;
   font-weight: 500;
-  color: #94a3b8;
+  color: var(--muted);
 }
 
 /* Описание и кнопки */
@@ -128,7 +128,7 @@
   font-size: 10px;
   letter-spacing: 0.5px;
   text-transform: uppercase;
-  color: #60a5fa;
+  color: var(--accent-light);
   background: rgba(59, 130, 246, 0.12);
   padding: 3px 8px;
   border-radius: 6px;
@@ -175,7 +175,7 @@
 .book-desc {
   font-size: 12px;
   line-height: 1.4;
-  color: #94a3b8;
+  color: var(--muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -187,7 +187,7 @@
 .read-btn {
   width: 100%;
   background: rgba(59, 130, 246, 0.14);
-  color: #60a5fa;
+  color: var(--accent-light);
   border: 1px solid rgba(59, 130, 246, 0.25);
   padding: 8px;
   border-radius: 8px;
