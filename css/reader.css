@@ -50,17 +50,21 @@ body:has(.reader-overlay.open) {
 .reader-content-wrap {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 24px 16px 60px;
 }
 
 .reader-text {
+  width: 100%;
   max-width: 700px;
   margin: 0 auto;
   font-size: 18px;
   line-height: 1.75;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .reader-text h1 {
