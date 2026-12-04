@@ -152,7 +152,7 @@ function renderBooks() {
   filtered.forEach(book => {
     const card = document.createElement('div');
     card.className = 'book-card';
-    card.onclick = () => openReader(book);
+    card.onclick = () => { window.location.href = 'book.html?id=' + book.id; };
 
     const coverHtml = book.cover
       ? `<img src="${book.cover}" alt="${book.title}" loading="lazy">`
@@ -177,6 +177,11 @@ function renderBooks() {
         <button class="read-btn">Читать онлайн</button>
       </div>
     `;
+
+    card.querySelector('.read-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openReader(book);
+    });
     fragment.appendChild(card);
   });
   grid.appendChild(fragment);
