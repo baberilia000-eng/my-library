@@ -1,4 +1,4 @@
-  let selectedSubgenres = [];
+let selectedSubgenres = [];
 let booksData = [];
 let fileSha = '';
 let loadedFileText = '';
@@ -114,14 +114,21 @@ async function handleBookFile(input) {
   const file = input.files[0];
   if (!file) return;
   try {
-    const { text, suggestedTitle } = await parseBookFile(file);
+    const { text, suggestedTitle, suggestedAuthor, suggestedDesc } = await parseBookFile(file);
     loadedFileText = text;
     document.getElementById('bContent').value = '';
     document.getElementById('manualTextWrap').classList.add('hidden');
     document.getElementById('fileLoadedInfo').textContent = `📄 Загружено символов: ${text.length.toLocaleString('ru-RU')}`;
     document.getElementById('fileLoadedBadge').classList.remove('hidden');
-    if (!document.getElementById('bTitle').value) {
+
+    if (!document.getElementById('bTitle').value && suggestedTitle) {
       document.getElementById('bTitle').value = suggestedTitle;
+    }
+    if (!document.getElementById('bAuthor').value && suggestedAuthor) {
+      document.getElementById('bAuthor').value = suggestedAuthor;
+    }
+    if (!document.getElementById('bDesc').value && suggestedDesc) {
+      document.getElementById('bDesc').value = suggestedDesc;
     }
   } catch (e) {
     alert(e.message);
@@ -153,16 +160,15 @@ async function addBook() {
 
   try {
     const id = Date.now();
-    let cover = '';
+    status.textContent = '⚡ Параллельно загружаем текст и обложку...';
 
-    if (coverFile) {
-      status.textContent = 'Сжимаем и загружаем обложку...';
-      const compressed = await compressCover(coverFile);
-      cover = await uploadToStorage(`covers/${id}.jpg`, compressed, `Cover ${id}`);
-    }
+    // Запускаем загрузку текста и сжатие/загрузку обложки одновременно
+    const textPromise = uploadToStorage(`texts/${id}.txt`, b64Encode(content), `Text ${id}`);
+    const coverPromise = coverFile
+      ? compressCover(coverFile).then(compressed => uploadToStorage(`covers/${id}.jpg`, compressed, `Cover ${id}`))
+      : Promise.resolve('');
 
-    status.textContent = 'Сохраняем текст книги...';
-    const textUrl = await uploadToStorage(`texts/${id}.txt`, b64Encode(content), `Text ${id}`);
+    const [textUrl, cover] = await Promise.all([textPromise, coverPromise]);
 
     status.textContent = 'Обновляем каталог...';
     booksData.unshift({ id, title, author, genre, subgenres: [...selectedSubgenres], cover, description, textUrl });
@@ -186,8 +192,11 @@ async function deleteBook(index) {
   const status = document.getElementById('statusMsg');
   status.textContent = 'Удаляем книгу и файлы...';
   try {
-    await deleteFromStorage(book.cover);
-    await deleteFromStorage(book.textUrl);
+    // Удаляем обложку и текст параллельно
+    await Promise.all([
+      deleteFromStorage(book.cover),
+      deleteFromStorage(book.textUrl)
+    ]);
     booksData.splice(index, 1);
     fileSha = await saveBooksCatalog(booksData, fileSha, `Удалена книга: ${book.title}`);
     renderList();
