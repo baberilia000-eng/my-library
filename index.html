@@ -4,7 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Цифровая Библиотека — Читать онлайн</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/filters.css">
+  <link rel="stylesheet" href="css/cards.css">
+  <link rel="stylesheet" href="css/reader.css">
 </head>
 <body>
 
@@ -110,7 +113,6 @@
         return;
       }
 
-      // Собираем поджанры из справочника GENRES_MAP или из загруженных книг этого жанра
       const subsSet = new Set();
       if (typeof GENRES_MAP !== 'undefined' && GENRES_MAP[genre]) {
         GENRES_MAP[genre].forEach(s => subsSet.add(s));
