@@ -69,6 +69,7 @@
 <script>
 const REPO = 'baberilia000-eng/my-library';
 const BRANCH = 'main';
+const API = '/gh-api';
 let booksData = [];
 let fileSha = '';
 
@@ -103,7 +104,7 @@ async function init() {
 
 async function loadBooks() {
   try {
-    const res = await fetch(`https://github.com{REPO}/contents/books.json?ref=${BRANCH}`, {
+    const res = await fetch(`${API}/repos/${REPO}/contents/books.json?ref=${BRANCH}`, {
       headers: { 'Authorization': 'token ' + getToken(), 'Accept': 'application/vnd.github+json' }
     });
     if (!res.ok) {
@@ -158,7 +159,7 @@ async function uploadCover(file) {
         const base64 = reader.result.split(',')[1];
         const ext = file.name.split('.').pop();
         const path = `covers/${Date.now()}.${ext}`;
-        const res = await fetch(`https://github.com{REPO}/contents/${path}`, {
+        const res = await fetch(`${API}/repos/${REPO}/contents/${path}`, {
           method: 'PUT',
           headers: { 'Authorization': 'token ' + getToken(), 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: 'Upload cover', content: base64, branch: BRANCH })
@@ -218,7 +219,7 @@ async function deleteBook(idx) {
 
 async function saveBooksJson(msg) {
   const newJson = JSON.stringify({ books: booksData }, null, 2);
-  const res = await fetch(`https://github.com{REPO}/contents/books.json`, {
+  const res = await fetch(`${API}/repos/${REPO}/contents/books.json`, {
     method: 'PUT',
     headers: { 'Authorization': 'token ' + getToken(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: msg, content: b64Encode(newJson), sha: fileSha, branch: BRANCH })
