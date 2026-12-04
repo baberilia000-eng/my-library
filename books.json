@@ -1,6 +1,19 @@
 {
   "books": [
     {
+      "id": 1796429552219,
+      "title": "Ппп",
+      "author": "Ппп",
+      "genre": "Фэнтези",
+      "subgenres": [
+        "Боевое фэнтези",
+        "Бояръ-аниме"
+      ],
+      "cover": "",
+      "description": "Ккпрп",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796429552219.txt"
+    },
+    {
       "id": 1796424808325,
       "title": "Нужно удалить",
       "author": "Вддвдвдвд",
