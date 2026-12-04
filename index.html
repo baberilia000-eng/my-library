@@ -43,9 +43,6 @@
   </div>
 
   <script>
-    const GH_OWNER = 'baberilia000-eng';
-    const GH_REPO = 'my-library';
-
     let allBooks = [];
     let activeGenre = 'all';
     let fontSize = 18;
@@ -53,13 +50,7 @@
 
     async function loadBooks() {
       try {
-        // Читаем свежий books.json через прокси Netlify (без токена и без ВПН!)
-        const res = await fetch(`/gh-api/repos/${GH_OWNER}/${GH_REPO}/contents/books.json?t=${Date.now()}`, {
-          headers: {
-            'Accept': 'application/vnd.github.raw+json'
-          }
-        });
-
+        const res = await fetch('books.json?v=' + Date.now());
         if (!res.ok) throw new Error('Ошибка чтения books.json: ' + res.status);
 
         const data = await res.json();
@@ -74,7 +65,7 @@
         }
       } catch (err) {
         console.error(err);
-        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Не удалось загрузить список книг.</p>';
+        document.getElementById('booksGrid').innerHTML = '<p style="color:#9ca3af;">Пока нет загруженных книг.</p>';
       }
     }
 
