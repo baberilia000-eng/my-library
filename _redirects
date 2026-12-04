@@ -1,1 +1,2 @@
 /gh-api/* https://api.github.com/:splat 200
+/storage/* https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/:splat 200
