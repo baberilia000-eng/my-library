@@ -106,8 +106,30 @@ function renderBook(book) {
   if (book.description) {
     const desc = document.createElement('div');
     desc.className = 'bp-desc';
-    desc.textContent = book.description;
+
+    const descText = document.createElement('div');
+    descText.className = 'bp-desc-text';
+    descText.textContent = book.description;
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'bp-desc-toggle';
+    toggleBtn.textContent = 'Читать полностью ▾';
+
+    toggleBtn.addEventListener('click', () => {
+      const isExpanded = desc.classList.toggle('expanded');
+      toggleBtn.textContent = isExpanded ? 'Свернуть ▴' : 'Читать полностью ▾';
+    });
+
+    desc.appendChild(descText);
+    desc.appendChild(toggleBtn);
     info.appendChild(desc);
+
+    requestAnimationFrame(() => {
+      if (descText.scrollHeight > descText.clientHeight) {
+        toggleBtn.style.display = 'inline-flex';
+      }
+    });
   }
 
   const saved = getSavedBookProgress(book.id);
