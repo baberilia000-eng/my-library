@@ -30,7 +30,7 @@ function parseBookPayload(rawText) {
       return parsed.chapters;
     }
   } catch (e) {
-    // Обычный сплошной текст (старый формат)
+    // Обычный сплошной текст
   }
   return [{ title: '', content: rawText }];
 }
@@ -38,9 +38,8 @@ function parseBookPayload(rawText) {
 async function openReader(book, startChapterIdx) {
   currentReaderBook = book;
   const bodyEl = document.getElementById('readerBody');
-  const subsLine = (book.subgenres && book.subgenres.length) ? ` (${book.subgenres.join(', ')})` : '';
   document.getElementById('readerTitle').textContent = book.title;
-  document.getElementById('readerAuthor').textContent = `${book.author} • ${book.genre}${subsLine}`;
+  document.getElementById('readerAuthor').textContent = book.author ? `Автор: ${book.author}` : '';
   document.getElementById('readerOverlay').classList.add('open');
   document.getElementById('readerTocPanel').classList.add('hidden');
   document.querySelector('.reader-content-wrap').scrollTop = 0;
