@@ -18,11 +18,11 @@
         m[i].l=1*new Date();
         for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
         k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
-    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114888426', 'ym');
+    })(window, document,'script','https://yandex.ru', 'ym');
 
     ym(114888426, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
   </script>
-  <noscript><div><img src="https://mc.yandex.ru/watch/114888426" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+  <noscript><div><img src="https://yandex.ru" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
   <!-- /Yandex.Metrika counter -->
 </head>
 <body>
@@ -41,13 +41,12 @@
       <button class="nav-item" id="navFavBtn" onclick="selectNav(this, 'favorites')">⭐ Избранное</button>
     </nav>
 
-    <!-- Блок обратной связи внизу сайдбара -->
     <div class="sidebar-feedback">
       <div class="feedback-title">Обратная связь</div>
-      <a href="mailto:baberilia000@gmail.com?subject=LIBHUB%20—%20Обратная%20связь" class="feedback-mail-btn">
+      <a href="mailto:baberilia000@https://gmail.com—%20Обратная%20связь" class="feedback-mail-btn">
         ✉️ Написать на почту
       </a>
-      <button type="button" class="feedback-copy-btn" onclick="copySupportEmail('твой_адрес@mail.ru', this)">
+      <button type="button" class="feedback-copy-btn" onclick="copySupportEmail('baberilia000@gmail.com', this)">
         📋 Скопировать почту
       </button>
     </div>
@@ -126,21 +125,37 @@
     </div>
   </div>
 
-  <!-- Окно встроенной читалки -->
+  <!-- Окно встроенной читалки с оглавлением -->
   <div class="reader-overlay" id="readerOverlay">
     <div class="reader-header">
       <button onclick="closeReader()" style="background:#ef4444;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:bold;cursor:pointer;">← Назад</button>
       <div class="reader-controls">
+        <button id="tocToggleBtn" class="hidden" onclick="toggleTocDrawer()">📑 Главы</button>
         <button onclick="changeFontSize(-2)">A-</button>
         <button onclick="changeFontSize(2)">A+</button>
         <button onclick="toggleTheme()">🌗 Тема</button>
       </div>
     </div>
+
+    <div class="reader-toc-panel hidden" id="readerTocPanel">
+      <div class="reader-toc-head">
+        <span>Оглавление</span>
+        <button onclick="toggleTocDrawer()">✕</button>
+      </div>
+      <div class="reader-toc-list" id="readerTocList"></div>
+    </div>
+
     <div class="reader-content-wrap">
       <div class="reader-text">
         <h1 id="readerTitle"></h1>
         <div class="reader-meta" id="readerAuthor"></div>
+        <h2 class="reader-chapter-heading hidden" id="readerChapterTitle"></h2>
         <div id="readerBody"></div>
+        <div class="reader-chapter-nav hidden" id="readerChapterNav">
+          <button id="prevChapterBtn" onclick="switchChapter(-1)">← Пред. глава</button>
+          <span id="chapterCounterLabel"></span>
+          <button id="nextChapterBtn" onclick="switchChapter(1)">След. глава →</button>
+        </div>
       </div>
     </div>
   </div>
