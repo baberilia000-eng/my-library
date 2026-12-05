@@ -7,6 +7,55 @@
   <title>LIBHUB — Админка</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="admin.css">
+  <style>
+    .ch-card {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .ch-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .ch-num {
+      font-weight: 700;
+      font-size: 13px;
+      color: #60a5fa;
+    }
+    .ch-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .ch-mini-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .ch-mini-btn.del {
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .ch-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .btn-secondary {
+      background: #1e293b;
+      border: 1px solid #3b82f6;
+      color: #60a5fa;
+    }
+  </style>
 </head>
 <body>
 <div class="wrap">
@@ -22,9 +71,9 @@
     <div class="card">
       <h2 style="font-size:18px;margin-bottom:10px;">➕ Добавить новую книгу</h2>
       <label>Название книги *</label>
-      <input type="text" id="bTitle" placeholder="Например: Война и мир">
+      <input type="text" id="bTitle" placeholder="Например: Тень над городом">
       <label>Автор *</label>
-      <input type="text" id="bAuthor" placeholder="Например: Лев Толстой">
+      <input type="text" id="bAuthor" placeholder="Например: Иван Иванов">
       <label>Основной жанр *</label>
       <select id="bGenre" onchange="renderSubgenres()">
         <option value="">— Выбери основной жанр —</option>
@@ -37,16 +86,22 @@
       <input type="file" id="bCover" accept="image/*">
       <label>Краткое описание</label>
       <textarea id="bDesc" style="min-height:70px;" placeholder="О чём эта книга..."></textarea>
-      <label>Загрузить файл книги (.txt или .fb2):</label>
+
+      <label>Импорт из файла (.txt или .fb2 — необязательно):</label>
       <input type="file" id="bFile" accept=".txt,.fb2" onchange="handleBookFile(this)">
       <div id="fileLoadedBadge" class="file-badge hidden">
-        <span id="fileLoadedInfo">Файл загружен в память</span>
-        <button type="button" onclick="clearLoadedFile()" style="background:none;border:none;color:#ef4444;font-weight:bold;cursor:pointer;">✕</button>
+        <span id="fileLoadedInfo">Файл загружен</span>
+        <button type="button" onclick="splitImportedIntoChapters()" class="ch-mini-btn" style="margin-left:auto;color:#60a5fa;">✂️ Разбить на главы</button>
+        <button type="button" onclick="clearLoadedFile()" style="background:none;border:none;color:#ef4444;font-weight:bold;cursor:pointer;margin-left:6px;">✕</button>
       </div>
-      <div id="manualTextWrap">
-        <label>Или вставь текст книги вручную *</label>
-        <textarea id="bContent" placeholder="Вставь небольшой текст книги сюда..."></textarea>
+
+      <label style="margin-top:14px;">📑 Главы книги *</label>
+      <div id="chaptersEditor"></div>
+
+      <div class="ch-toolbar">
+        <button type="button" class="btn btn-secondary" onclick="addChapterBlock()">+ Добавить главу</button>
       </div>
+
       <button class="btn" id="pubBtn" onclick="addBook()">Опубликовать книгу</button>
       <div class="status" id="statusMsg"></div>
     </div>
