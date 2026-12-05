@@ -3,6 +3,10 @@ let booksData = [];
 let fileSha = '';
 let loadedFileText = '';
 
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 function initGenresSelect() {
   const select = document.getElementById('bGenre');
   select.innerHTML = '<option value="">— Выбери основной жанр —</option>';
@@ -160,17 +164,27 @@ async function addBook() {
 
   try {
     const id = Date.now();
-    status.textContent = '⚡ Параллельно загружаем текст и обложку...';
 
-    // Запускаем загрузку текста и сжатие/загрузку обложки одновременно
-    const textPromise = uploadToStorage(`texts/${id}.txt`, b64Encode(content), `Text ${id}`);
-    const coverPromise = coverFile
-      ? compressCover(coverFile).then(compressed => uploadToStorage(`covers/${id}.jpg`, compressed, `Cover ${id}`))
-      : Promise.resolve('');
+    // 1. Сначала загружаем текст книги
+    status.textContent = '1/3 Загружаем текст книги...';
+    const textUrl = await uploadToStorage(`texts/${id}.txt`, b64Encode(content), `Text ${id}`);
 
-    const [textUrl, cover] = await Promise.all([textPromise, coverPromise]);
+    // 2. Затем по очереди загружаем обложку (если выбрана)
+    let cover = '';
+    if (coverFile) {
+      await sleep(400);
+      status.textContent = '2/3 Сжимаем и загружаем обложку...';
+      const compressed = await compressCover(coverFile);
+      cover = await uploadToStorage(`covers/${id}.jpg`, compressed, `Cover ${id}`);
+    }
 
-    status.textContent = 'Обновляем каталог...';
+    // 3. Обновляем каталог books.json
+    await sleep(400);
+    status.textContent = '3/3 Обновляем каталог...';
+    const latestCatalog = await fetchBooksCatalog();
+    booksData = latestCatalog.books;
+    fileSha = latestCatalog.sha;
+
     booksData.unshift({ id, title, author, genre, subgenres: [...selectedSubgenres], cover, description, textUrl });
     fileSha = await saveBooksCatalog(booksData, fileSha, `Добавлена книга: ${title}`);
 
@@ -192,12 +206,23 @@ async function deleteBook(index) {
   const status = document.getElementById('statusMsg');
   status.textContent = 'Удаляем книгу и файлы...';
   try {
-    // Удаляем обложку и текст параллельно
-    await Promise.all([
-      deleteFromStorage(book.cover),
-      deleteFromStorage(book.textUrl)
-    ]);
-    booksData.splice(index, 1);
+    // Удаляем файлы строго по очереди
+    if (book.cover) {
+      await deleteFromStorage(book.cover);
+      await sleep(400);
+    }
+    if (book.textUrl) {
+      await deleteFromStorage(book.textUrl);
+      await sleep(400);
+    }
+
+    const latestCatalog = await fetchBooksCatalog();
+    booksData = latestCatalog.books;
+    fileSha = latestCatalog.sha;
+
+    const realIdx = booksData.findIndex(b => String(b.id) === String(book.id));
+    if (realIdx !== -1) booksData.splice(realIdx, 1);
+
     fileSha = await saveBooksCatalog(booksData, fileSha, `Удалена книга: ${book.title}`);
     renderList();
     status.textContent = '🗑 Книга удалена';
