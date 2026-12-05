@@ -8,6 +8,30 @@ function getSavedBookProgress(id) {
   }
 }
 
+function getLibraryList() {
+  try {
+    return JSON.parse(localStorage.getItem('libhub_my_library') || '[]').map(String);
+  } catch (e) {
+    return [];
+  }
+}
+
+function isBookInLibrary(id) {
+  return getLibraryList().includes(String(id));
+}
+
+function toggleBookInLibrary(id) {
+  const strId = String(id);
+  let list = getLibraryList();
+  if (list.includes(strId)) {
+    list = list.filter(x => x !== strId);
+  } else {
+    list.unshift(strId);
+  }
+  localStorage.setItem('libhub_my_library', JSON.stringify(list));
+  return list.includes(strId);
+}
+
 async function loadBook() {
   const wrap = document.getElementById('bookPage');
   try {
@@ -114,6 +138,22 @@ function renderBook(book) {
     btn.textContent = '📖 Читать онлайн';
     info.appendChild(btn);
   }
+
+  // Кнопка добавления / удаления из «Моей библиотеки»
+  const libBtn = document.createElement('button');
+  libBtn.type = 'button';
+  const updateLibBtnStyle = (added) => {
+    libBtn.textContent = added ? '✅ В моей библиотеке' : '➕ Добавить в библиотеку';
+    libBtn.style.cssText = added
+      ? 'display:block;width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1px solid #3b82f6;background:rgba(59,130,246,0.16);color:#60a5fa;font-weight:700;font-size:15px;cursor:pointer;text-align:center;'
+      : 'display:block;width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:700;font-size:15px;cursor:pointer;text-align:center;';
+  };
+  updateLibBtnStyle(isBookInLibrary(book.id));
+  libBtn.onclick = () => {
+    const nowAdded = toggleBookInLibrary(book.id);
+    updateLibBtnStyle(nowAdded);
+  };
+  info.appendChild(libBtn);
 
   if (book.chapters && book.chapters.length > 1) {
     const tocBox = document.createElement('div');
