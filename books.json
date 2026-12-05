@@ -1,27 +1,6 @@
 {
   "books": [
     {
-      "id": 1796462336009,
-      "title": "Ssd",
-      "author": "Dd",
-      "genre": "Фэнтези",
-      "subgenres": [
-        "Боевое фэнтези",
-        "Бояръ-аниме",
-        "Магическая академия"
-      ],
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796462336009.jpg",
-      "description": "Ffffffffrushshshdhhdhdhdhdhdjdjdj",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796462336009.txt",
-      "chapters": [
-        "Глава 1",
-        "Глава 2",
-        "Глава 3",
-        "Глава 4"
-      ],
-      "placement": "filter"
-    },
-    {
       "id": 1796457456291,
       "title": "Ixuxux",
       "author": "Ixixjx",
