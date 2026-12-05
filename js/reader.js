@@ -1,59 +1,5 @@
 let fontSize = 18, currentReaderBook = null, currentChapters = [], currentChapterIdx = 0;
 const textCache = {};
-const getProgressKey = id => 'libhub_progress_' + id;
-const getSavedProgress = id => { try { return JSON.parse(localStorage.getItem(getProgressKey(id)) || 'null'); } catch { return null; } };
-
-function saveReadingProgress() {
-  if (!currentReaderBook || !currentChapters.length) return;
-  const wrap = document.querySelector('.reader-content-wrap');
-  if (!wrap) return;
-  const ratio = Math.min(1, Math.max(0, wrap.scrollTop / Math.max(1, wrap.scrollHeight - wrap.clientHeight)));
-  const percent = Math.min(100, Math.round(((currentChapterIdx + ratio) / currentChapters.length) * 100));
-  const bar = document.getElementById('readerProgressBar');
-  if (bar) bar.style.width = percent + '%';
-  localStorage.setItem(getProgressKey(currentReaderBook.id), JSON.stringify({
-    chapterIdx: currentChapterIdx,
-    chapterTitle: currentChapters[currentChapterIdx]?.title || `Глава ${currentChapterIdx + 1}`,
-    scrollTop: wrap.scrollTop,
-    percent,
-    updatedAt: Date.now()
-  }));
-}
-
-function ensureReaderProgressUI() {
-  const overlay = document.getElementById('readerOverlay');
-  if (!overlay) return;
-  if (!document.getElementById('readerProgressTrack')) {
-    const track = document.createElement('div');
-    track.id = 'readerProgressTrack';
-    track.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:4px;background:rgba(148,163,184,0.2);z-index:99999;pointer-events:none;';
-    track.innerHTML = '<div id="readerProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#3b82f6,#60a5fa);transition:width 0.12s ease-out;"></div>';
-    overlay.appendChild(track);
-  }
-  if (!document.getElementById('readerResumeToast')) {
-    const toast = document.createElement('div');
-    toast.id = 'readerResumeToast';
-    toast.style.cssText = 'display:none;position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:99999;background:#1e293b;color:#f8fafc;border:1px solid #3b82f6;border-radius:12px;padding:10px 14px;box-shadow:0 10px 25px rgba(0,0,0,0.45);align-items:center;gap:10px;max-width:92vw;font-size:13px;';
-    overlay.appendChild(toast);
-  }
-  const wrap = document.querySelector('.reader-content-wrap');
-  if (wrap && !wrap.dataset.progressBound) {
-    wrap.dataset.progressBound = '1';
-    wrap.addEventListener('scroll', saveReadingProgress, { passive: true });
-  }
-}
-
-function showResumeBanner(saved) {
-  const toast = document.getElementById('readerResumeToast');
-  if (!toast || !saved || saved.percent <= 0) return;
-  toast.innerHTML = `
-    <span style="line-height:1.35;">📌 Вы остановились: <b>${saved.chapterTitle}</b> (${saved.percent}%)</span>
-    <button type="button" id="resumeGoBtn" style="background:#3b82f6;color:#fff;border:none;border-radius:8px;padding:6px 10px;font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap;">Продолжить</button>
-    <button type="button" id="resumeCloseBtn" style="background:none;border:none;color:#94a3b8;font-size:15px;cursor:pointer;padding:0 4px;">✕</button>`;
-  toast.style.display = 'flex';
-  document.getElementById('resumeGoBtn').onclick = () => { toast.style.display = 'none'; renderChapter(saved.chapterIdx, saved.scrollTop); };
-  document.getElementById('resumeCloseBtn').onclick = () => { toast.style.display = 'none'; };
-}
 
 function toFastCdnUrl(url) {
   if (!url) return '';
@@ -74,6 +20,7 @@ function parseBookPayload(rawText) {
 
 async function openReader(book, startChapterIdx) {
   ensureReaderProgressUI();
+  toggleZenMode(false);
   currentReaderBook = book;
   const bodyEl = document.getElementById('readerBody');
   document.getElementById('readerTitle').textContent = book.title;
@@ -136,6 +83,7 @@ function renderChapter(index, targetScrollTop = 0) {
   if (currentChapters.length > 1) {
     tocBtn.classList.remove('hidden');
     navBar.classList.remove('hidden');
+    if (isZenMode) navBar.style.display = 'none';
     document.getElementById('chapterCounterLabel').textContent = `${currentChapterIdx + 1} / ${currentChapters.length}`;
     document.getElementById('prevChapterBtn').disabled = currentChapterIdx === 0;
     document.getElementById('nextChapterBtn').disabled = currentChapterIdx === currentChapters.length - 1;
@@ -168,6 +116,7 @@ function buildTocList() {
 function toggleTocDrawer() { document.getElementById('readerTocPanel').classList.toggle('hidden'); }
 
 function closeReader() {
+  toggleZenMode(false);
   saveReadingProgress();
   document.getElementById('readerOverlay').classList.remove('open');
   document.getElementById('readerTocPanel').classList.add('hidden');
