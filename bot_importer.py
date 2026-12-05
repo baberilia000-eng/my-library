@@ -15,8 +15,35 @@ PROTO = "ht" + "tps" + "://"
 RAW_HOST = "raw" + "." + "github" + "usercontent" + "." + "com"
 RAW_BASE_URL = PROTO + RAW_HOST + "/" + GITHUB_USER + "/" + STORAGE_REPO + "/" + BRANCH
 
-# Сколько новых книг заливать за один запуск робота
+# Сколько полноценных книг заливать за один запуск робота
 MAX_BOOKS_PER_RUN = 15
+
+# Минимальная длина текста (отсеиваем короткие стихи, статьи и брошюры)
+MIN_TEXT_LENGTH = 25000
+
+# Перевод имён популярных авторов на русский
+AUTHORS_RU = {
+    "aleksandr sergeevich pushkin": "Александр Пушкин",
+    "fyodor dostoyevsky": "Фёдор Достоевский",
+    "leo tolstoy": "Лев Толстой",
+    "anton pavlovich chekhov": "Антон Чехов",
+    "nikolai vasilevich gogol": "Николай Гоголь",
+    "ivan sergeevich turgenev": "Иван Тургенев",
+    "mikhail yurevich lermontov": "Михаил Лермонтов",
+    "alexander blok": "Александр Блок",
+    "sergei yesenin": "Сергей Есенин",
+    "maxim gorky": "Максим Горький",
+    "ivan alekseyevich bunin": "Иван Бунин",
+    "aleksandr kuprin": "Александр Куприн",
+    "mikhail bulgakov": "Михаил Булгаков",
+    "yevgeny zamyatin": "Евгений Замятин",
+    "jules verne": "Жюль Верн",
+    "h. g. wells": "Герберт Уэллс",
+    "arthur conan doyle": "Артур Конан Дойл",
+    "edgar allan poe": "Эдгар Аллан По",
+    "jack london": "Джек Лондон",
+    "mark twain": "Марк Твен"
+}
 
 def fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": "LIBHUB-Bot/1.0"})
@@ -38,16 +65,32 @@ def clean_gutenberg_text(text):
         text = text[:end_match.start()]
     return text.strip()
 
+def format_author(authors_list):
+    if not authors_list:
+        return "Неизвестный автор"
+    raw_name = authors_list[0].get("name", "").strip()
+    if "," in raw_name:
+        parts = [p.strip() for p in raw_name.split(",", 1)]
+        raw_name = parts[1] + " " + parts[0]
+    
+    # Проверяем по словарю русских имён
+    ru_name = AUTHORS_RU.get(raw_name.lower())
+    if ru_name:
+        return ru_name
+    if raw_name.lower() == "various":
+        return "Сборник авторов"
+    return raw_name
+
 def split_into_chapters(raw_text):
-    # Делим по заголовкам глав
-    parts = re.split(r'(?m)^((?:Глава|ГЛАВА|Часть|ЧАСТЬ)\s+[0-9IVXLCDM]+[^\n]*)$', raw_text)
+    # Делим по заголовкам глав или частей
+    parts = re.split(r'(?m)^((?:Глава|ГЛАВА|Часть|ЧАСТЬ|Письмо|ПИСЬМО)\s+[0-9IVXLCDM]+[^\n]*)$', raw_text)
     chapters = []
 
     if len(parts) > 1:
         for i in range(1, len(parts), 2):
             ch_title = parts[i].strip()[:60]
             ch_content = parts[i + 1].strip() if i + 1 < len(parts) else ""
-            if len(ch_content) > 200:
+            if len(ch_content) > 300:
                 chapters.append({"title": ch_title, "content": ch_content})
 
     # Если глав в тексте нет — режем на удобные страницы по 15 000 символов
@@ -110,17 +153,16 @@ def main():
             if not txt_url or txt_url.endswith(".zip"):
                 continue
 
-            authors = item.get("authors", [])
-            author_name = authors[0]["name"] if authors else "Неизвестный автор"
-            if "," in author_name:
-                parts = [p.strip() for p in author_name.split(",", 1)]
-                author_name = parts[1] + " " + parts[0]
+            author_name = format_author(item.get("authors", []))
 
             try:
-                print("Скачиваю: " + title)
+                print("Проверяю книгу: " + title)
                 raw_text = fetch_text(txt_url)
                 clean_text = clean_gutenberg_text(raw_text)
-                if len(clean_text) < 1000:
+                
+                # Пропускаем короткие стихи и мелкие тексты
+                if len(clean_text) < MIN_TEXT_LENGTH:
+                    print("Пропущено (слишком короткий текст): " + title)
                     continue
 
                 chapters_data = split_into_chapters(clean_text)
@@ -138,17 +180,6 @@ def main():
                 with open("storage_repo/texts/" + text_filename, "w", encoding="utf-8") as f:
                     json.dump(text_payload, f, ensure_ascii=False)
 
-                # Скачиваем обложку, если она есть
-                cover_url = ""
-                img_url = formats.get("image/jpeg")
-                if img_url:
-                    try:
-                        cover_filename = str(book_id) + ".jpg"
-                        urllib.request.urlretrieve(img_url, "storage_repo/covers/" + cover_filename)
-                        cover_url = RAW_BASE_URL + "/covers/" + cover_filename
-                    except Exception:
-                        cover_url = ""
-
                 genre, subgenres = map_genre(item.get("subjects", []))
                 description = clean_text[:240].replace("\n", " ").replace("\r", " ").strip() + "..."
 
@@ -158,7 +189,7 @@ def main():
                     "author": author_name,
                     "genre": genre,
                     "subgenres": subgenres,
-                    "cover": cover_url,
+                    "cover": "",
                     "description": description,
                     "textUrl": RAW_BASE_URL + "/texts/" + text_filename,
                     "chapters": [ch["title"] for ch in chapters_data],
@@ -177,7 +208,7 @@ def main():
     with open(BOOKS_JSON_PATH, "w", encoding="utf-8") as f:
         json.dump(catalog, f, ensure_ascii=False, indent=2)
 
-    print("Готово! Всего добавлено книг: " + str(added))
+    print("Готово! Всего добавлено полноценных книг: " + str(added))
 
 if __name__ == "__main__":
     main()
