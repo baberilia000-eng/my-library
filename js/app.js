@@ -4,7 +4,8 @@ const filterState = {
   genre: 'all',
   subgenre: 'all',
   excludeGenre: 'none',
-  sort: 'newest'
+  sort: 'newest',
+  onlyLibrary: false
 };
 
 async function loadBooks() {
@@ -94,6 +95,7 @@ function resetFilters() {
   filterState.subgenre = 'all';
   filterState.excludeGenre = 'none';
   filterState.sort = 'newest';
+  filterState.onlyLibrary = false;
   document.getElementById('fGenre').value = 'all';
   onModalGenreChange();
   document.getElementById('fExclude').value = 'none';
@@ -126,7 +128,10 @@ function renderBooks() {
   const grid = document.getElementById('booksGrid');
   grid.innerHTML = '';
 
+  const myLibIds = typeof getMyLibraryIds === 'function' ? getMyLibraryIds() : [];
+
   const isSearchingOrFiltering = Boolean(
+    filterState.onlyLibrary ||
     query ||
     filterState.genre !== 'all' ||
     filterState.subgenre !== 'all' ||
@@ -135,7 +140,7 @@ function renderBooks() {
   );
 
   let filtered = allBooks.filter(book => {
-    // Если поиск и фильтры не включены — показываем только книги для главной
+    if (filterState.onlyLibrary && !myLibIds.includes(String(book.id))) return false;
     if (!isSearchingOrFiltering && book.placement === 'filter') return false;
 
     const bookSubs = book.subgenres || [];
@@ -158,12 +163,18 @@ function renderBooks() {
     filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title, 'ru'));
   }
 
-  document.getElementById('booksCount').textContent = isSearchingOrFiltering
-    ? `Найдено книг: ${filtered.length}`
-    : `На главной: ${filtered.length} (всего в базе: ${allBooks.length})`;
+  if (filterState.onlyLibrary) {
+    document.getElementById('booksCount').textContent = `📚 Моя библиотека: ${filtered.length}`;
+  } else {
+    document.getElementById('booksCount').textContent = isSearchingOrFiltering
+      ? `Найдено книг: ${filtered.length}`
+      : `На главной: ${filtered.length} (всего в базе: ${allBooks.length})`;
+  }
 
   if (!filtered.length) {
-    grid.innerHTML = '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">По выбранным параметрам книг не найдено.</p>';
+    grid.innerHTML = filterState.onlyLibrary
+      ? '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">В твоей библиотеке пока пусто. Открой любую книгу и нажми «Добавить в библиотеку».</p>'
+      : '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">По выбранным параметрам книг не найдено.</p>';
     return;
   }
 
