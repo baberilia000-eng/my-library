@@ -1,6 +1,20 @@
 {
   "books": [
     {
+      "id": 1796433568307,
+      "title": "Rff",
+      "author": "Cffgg",
+      "genre": "Фэнтези",
+      "subgenres": [
+        "Боевое фэнтези",
+        "Бояръ-аниме",
+        "Магическая академия"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796433568307.jpg",
+      "description": "Ffffff",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796433568307.txt"
+    },
+    {
       "id": 1796430314253,
       "title": "Jjs",
       "author": "Djj",
