@@ -1,0 +1,47 @@
+name: Автозагрузка книг LIBHUB
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 10 * * *'
+
+jobs:
+  import-books:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Скачиваем репозиторий сайта
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_BOT_TOKEN }}
+
+      - name: Скачиваем репозиторий хранилища
+        uses: actions/checkout@v4
+        with:
+          repository: baberilia000-eng/libhub-storage
+          token: ${{ secrets.GH_BOT_TOKEN }}
+          path: storage_repo
+
+      - name: Настраиваем Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Запускаем робота
+        run: python bot_importer.py
+
+      - name: Сохраняем тексты и обложки в libhub-storage
+        run: |
+          cd storage_repo
+          git config user.name "LIBHUB Bot"
+          git config user.email "bot@https://github.com"
+          git add .
+          git commit -m "Bot: добавлены новые книги" || exit 0
+          git push
+
+      - name: Обновляем books.json на сайте
+        run: |
+          git config user.name "LIBHUB Bot"
+          git config user.email "bot@https://github.com"
+          git add books.json
+          git commit -m "Bot: обновлён каталог books.json" || exit 0
+          git push
