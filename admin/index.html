@@ -78,6 +78,35 @@
       border-color: #3b82f6;
       color: #f8fafc;
     }
+    /* Переключатель возрастного рейтинга */
+    .age-switch {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 6px 0 14px;
+    }
+    .age-opt {
+      padding: 9px 4px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+      transition: 0.2s;
+    }
+    .age-opt.active {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: #3b82f6;
+      color: #f8fafc;
+    }
+    .age-opt[data-age="18+"].active {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
   </style>
 </head>
 <body>
@@ -104,6 +133,14 @@
       <div id="subgenresWrap" class="hidden">
         <label>Поджанры (выбери до 3 штук):</label>
         <div class="subgenres-grid" id="subgenresList"></div>
+      </div>
+
+      <label>Возрастной рейтинг</label>
+      <div class="age-switch" id="ageSwitch">
+        <button type="button" class="age-opt active" data-age="" onclick="setAgeRating('')">Нет</button>
+        <button type="button" class="age-opt" data-age="12+" onclick="setAgeRating('12+')">12+</button>
+        <button type="button" class="age-opt" data-age="16+" onclick="setAgeRating('16+')">16+</button>
+        <button type="button" class="age-opt" data-age="18+" onclick="setAgeRating('18+')">🔞 18+</button>
       </div>
 
       <label>Куда опубликовать *</label>
@@ -158,7 +195,7 @@
 function splitImportedIntoChapters() {
   if (!loadedFileText) return;
 
-  const CHUNK_SIZE = 15000; // ~15 000 символов на главу
+  const CHUNK_SIZE = 15000;
   const paragraphs = loadedFileText.split(/\n\s*\n/);
   const res = [];
   let buf = [];
