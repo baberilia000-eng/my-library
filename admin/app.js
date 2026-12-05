@@ -1,3 +1,11 @@
+function b64Encode(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+
+function b64Decode(str) {
+  return decodeURIComponent(escape(atob(str.replace(/\n/g, ''))));
+}
+
 let selectedSubgenres = [];
 let booksData = [];
 let fileSha = '';
@@ -89,7 +97,7 @@ const moveCh = (i, d) => {
 
 function splitImportedIntoChapters() {
   if (!loadedFileText) return;
-  const re = /^(глава|часть|пролог|эпилог|акт|книга|том|chapter|part)\b.*$|^\*\s*\*\s*\*$/i;
+  const re = /^(?:(?:глава|часть|пролог|эпилог|акт|книга|том|chapter|part)\b.*|[IVXLCDM]+(?:\.\s+.*|\.)?|\*\s*\*\s*\*)$/i;
   const res = [];
   let title = 'Начало', buf = [];
 
@@ -97,7 +105,7 @@ function splitImportedIntoChapters() {
     const t = line.trim();
     if (t && t.length <= 90 && re.test(t)) {
       if (buf.join('\n').trim()) res.push({ title, content: buf.join('\n').trim(), collapsed: true });
-      title = t === '***' ? `Глава ${res.length + 1}` : t;
+      title = /^\*\s*\*\s*\*$/.test(t) ? `Глава ${res.length + 1}` : t;
       buf = [];
     } else buf.push(line);
   });
