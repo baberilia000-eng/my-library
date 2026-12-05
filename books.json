@@ -1,19 +1,6 @@
 {
   "books": [
     {
-      "id": 1796430314253,
-      "title": "Jjs",
-      "author": "Djj",
-      "genre": "Детектив и триллер",
-      "subgenres": [
-        "Нуар",
-        "Остросюжетный триллер"
-      ],
-      "cover": "",
-      "description": "Djjv",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796430314253.txt"
-    },
-    {
       "id": 1796418516985,
       "title": "Неро",
       "author": "Неро",
