@@ -1,4 +1,20 @@
+function getMyLibraryIds() {
+  try {
+    return JSON.parse(localStorage.getItem('libhub_my_library') || '[]').map(String);
+  } catch {
+    return [];
+  }
+}
+
+function updateLibraryNavBadge() {
+  const btn = document.getElementById('navFavBtn');
+  if (!btn) return;
+  const count = getMyLibraryIds().length;
+  btn.textContent = count > 0 ? `📚 Моя библиотека (${count})` : '📚 Моя библиотека';
+}
+
 function openSidebar() {
+  updateLibraryNavBadge();
   document.getElementById('sidebar').classList.add('open');
   document.getElementById('sidebarBackdrop').classList.add('open');
 }
@@ -14,8 +30,15 @@ function selectNav(btn, action) {
   closeSidebar();
 
   if (action === 'all') {
+    if (typeof filterState !== 'undefined') filterState.onlyLibrary = false;
     resetFilters();
+  } else if (action === 'library' || action === 'favorites') {
+    if (typeof filterState !== 'undefined') {
+      filterState.onlyLibrary = true;
+      renderBooks();
+    }
   } else if (action === 'filters') {
+    if (typeof filterState !== 'undefined') filterState.onlyLibrary = false;
     openFilterModal();
   } else if (action === 'search') {
     const input = document.getElementById('searchInput');
@@ -35,3 +58,5 @@ function copySupportEmail(email, btnEl) {
     prompt('Скопируй почту для связи:', email);
   }
 }
+
+document.addEventListener('DOMContentLoaded', updateLibraryNavBadge);
