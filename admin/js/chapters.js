@@ -65,7 +65,7 @@ const moveCh = (i, d) => {
 
 function splitImportedIntoChapters() {
   if (!loadedFileText) return;
-  const re = /^(?:(?:глава|часть|пролог|эпилог|акт|книга|том|chapter|part)\s+.*|[IVXLCDM]+(?:\.\s+.*|\.)?|\*\s*\*\s*\*)$/i;
+  const re = /^(?:(?:глава|часть|пролог|эпилог|акт|книга|том|chapter|part)(?:[\s:.—–-]|$).*|[IVXLCDM]+(?:\.\s+.*|\.)?|\*\s*\*\s*\*)$/i;
   const res = [];
   let title = 'Начало', buf = [];
 
