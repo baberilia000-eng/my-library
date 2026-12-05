@@ -1,20 +1,6 @@
 {
   "books": [
     {
-      "id": 1796435688894,
-      "title": "Rdf",
-      "author": "Rt",
-      "genre": "Фэнтези",
-      "subgenres": [
-        "Боевое фэнтези",
-        "Бояръ-аниме",
-        "Магическая академия"
-      ],
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796435688894.jpg",
-      "description": "Xcgf th hsttsjstjfuksyoeysjejsyjejejd",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796435688894.txt"
-    },
-    {
       "id": 1796433807388,
       "title": "Dd",
       "author": "Ddd",
