@@ -1,18 +1,6 @@
 {
   "books": [
     {
-      "id": 1796432939510,
-      "title": "Вв",
-      "author": "Ввв",
-      "genre": "Фантастика",
-      "subgenres": [
-        "Космическая фантастика"
-      ],
-      "cover": "",
-      "description": "Вв",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796432939510.txt"
-    },
-    {
       "id": 1796432407149,
       "title": "Ннннн",
       "author": "Ннннн",
