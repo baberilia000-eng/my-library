@@ -126,7 +126,18 @@ function renderBooks() {
   const grid = document.getElementById('booksGrid');
   grid.innerHTML = '';
 
+  const isSearchingOrFiltering = Boolean(
+    query ||
+    filterState.genre !== 'all' ||
+    filterState.subgenre !== 'all' ||
+    filterState.excludeGenre !== 'none' ||
+    filterState.sort !== 'newest'
+  );
+
   let filtered = allBooks.filter(book => {
+    // Если поиск и фильтры не включены — показываем только книги для главной
+    if (!isSearchingOrFiltering && book.placement === 'filter') return false;
+
     const bookSubs = book.subgenres || [];
     if (filterState.genre !== 'all' && book.genre !== filterState.genre) return false;
     if (filterState.subgenre !== 'all' && !bookSubs.includes(filterState.subgenre)) return false;
@@ -147,7 +158,9 @@ function renderBooks() {
     filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title, 'ru'));
   }
 
-  document.getElementById('booksCount').textContent = `Найдено книг: ${filtered.length}`;
+  document.getElementById('booksCount').textContent = isSearchingOrFiltering
+    ? `Найдено книг: ${filtered.length}`
+    : `На главной: ${filtered.length} (всего в базе: ${allBooks.length})`;
 
   if (!filtered.length) {
     grid.innerHTML = '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">По выбранным параметрам книг не найдено.</p>';
