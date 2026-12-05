@@ -1,22 +1,6 @@
 {
   "books": [
     {
-      "id": 1796469916753,
-      "title": "Красавице, которая нюхала табак",
-      "author": "Aleksandr Sergeevich Pushkin",
-      "genre": "Классика",
-      "subgenres": [
-        "Русская классика"
-      ],
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469916753.jpg",
-      "description": "Produced by Leon Kuperman                  Красавице, которая нюхала        табак  Возможно ль? вместо роз, Амуром  насажденных,  Тюльпанов, гордо наклоненных,  Душистых ландышей, ясминов и лилей,  Которых ты всегда любила  И прежде всякий...",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469916753.txt",
-      "chapters": [
-        "Глава 1"
-      ],
-      "placement": "home"
-    },
-    {
       "id": 1796469914804,
       "title": "Духовные оды",
       "author": "Gavriil Romanovich Derzhavin",
