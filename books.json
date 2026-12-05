@@ -1,23 +1,6 @@
 {
   "books": [
     {
-      "id": 1796470996039,
-      "title": "Женское международное движение: Сборник статей",
-      "author": "Сборник авторов",
-      "genre": "Классика",
-      "subgenres": [
-        "Русская классика"
-      ],
-      "cover": "",
-      "description": "Produced by Karina Aleksandrova and the Online Distributed  Proofreaders Europe at http://dp.rastko.net. This file was  produced from images generously made available by  Biografia.ru.              =Российская Социалистическая Федеративная...",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796470996039.txt",
-      "chapters": [
-        "Глава 1",
-        "Глава 2"
-      ],
-      "placement": "home"
-    },
-    {
       "id": 1796470994269,
       "title": "Московия в представлении иностранцев XVI-XVII в.",
       "author": "P. N. (Pavel Natanovich) Apostol",
