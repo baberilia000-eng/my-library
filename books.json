@@ -1,24 +1,6 @@
 {
   "books": [
     {
-      "id": 1796462476631,
-      "title": "Hhhh",
-      "author": "Hhhhh",
-      "genre": "Фантастика",
-      "subgenres": [
-        "Научная фантастика",
-        "Стимпанк",
-        "Альтернативная история"
-      ],
-      "cover": "",
-      "description": "Uuuu",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796462476631.txt",
-      "chapters": [
-        "Глава 1"
-      ],
-      "placement": "filter"
-    },
-    {
       "id": 1796462336009,
       "title": "Ssd",
       "author": "Dd",
