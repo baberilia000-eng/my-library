@@ -1,37 +1,5 @@
 const bookId = new URLSearchParams(window.location.search).get('id');
 
-function getSavedBookProgress(id) {
-  try {
-    return JSON.parse(localStorage.getItem('libhub_progress_' + id) || 'null');
-  } catch (e) {
-    return null;
-  }
-}
-
-function getLibraryList() {
-  try {
-    return JSON.parse(localStorage.getItem('libhub_my_library') || '[]').map(String);
-  } catch (e) {
-    return [];
-  }
-}
-
-function isBookInLibrary(id) {
-  return getLibraryList().includes(String(id));
-}
-
-function toggleBookInLibrary(id) {
-  const strId = String(id);
-  let list = getLibraryList();
-  if (list.includes(strId)) {
-    list = list.filter(x => x !== strId);
-  } else {
-    list.unshift(strId);
-  }
-  localStorage.setItem('libhub_my_library', JSON.stringify(list));
-  return list.includes(strId);
-}
-
 async function loadBook() {
   const wrap = document.getElementById('bookPage');
   try {
@@ -57,9 +25,11 @@ function renderBook(book) {
   const wrap = document.getElementById('bookPage');
   wrap.innerHTML = '';
 
+  const isAdult = book.ageRating === '18+';
   const layout = document.createElement('div');
   layout.className = 'bp-layout';
 
+  // Обложка
   const cover = document.createElement('div');
   cover.className = 'bp-cover';
   if (book.cover) {
@@ -71,6 +41,7 @@ function renderBook(book) {
     cover.textContent = book.title;
   }
 
+  // Блок информации
   const info = document.createElement('div');
   info.className = 'bp-info';
 
@@ -82,16 +53,34 @@ function renderBook(book) {
   author.className = 'bp-author';
   author.textContent = book.author || '';
 
-  info.appendChild(title);
-  info.appendChild(author);
+  info.append(title, author);
 
-  if (book.genre) {
-    const genre = document.createElement('div');
-    genre.className = 'bp-genre';
-    genre.textContent = book.genre;
-    info.appendChild(genre);
+  // Жанр + возрастная плашка
+  if (book.genre || book.ageRating) {
+    const metaRow = document.createElement('div');
+    metaRow.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin-bottom:14px;';
+
+    if (book.genre) {
+      const genre = document.createElement('div');
+      genre.className = 'bp-genre';
+      genre.style.marginBottom = '0';
+      genre.textContent = book.genre;
+      metaRow.appendChild(genre);
+    }
+
+    if (book.ageRating) {
+      const ageBadge = document.createElement('div');
+      ageBadge.textContent = isAdult ? '🔞 18+' : book.ageRating;
+      ageBadge.style.cssText = isAdult
+        ? 'display:inline-block;font-size:11px;letter-spacing:0.8px;font-weight:800;color:#fff;background:#dc2626;padding:7px 14px;border-radius:50px;box-shadow:0 4px 14px rgba(220,38,38,0.4);'
+        : 'display:inline-block;font-size:11px;letter-spacing:0.8px;font-weight:800;color:#cbd5e1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);padding:6px 14px;border-radius:50px;';
+      metaRow.appendChild(ageBadge);
+    }
+
+    info.appendChild(metaRow);
   }
 
+  // Поджанры
   if (book.subgenres && book.subgenres.length) {
     const subs = document.createElement('div');
     subs.className = 'bp-subs';
@@ -103,6 +92,7 @@ function renderBook(book) {
     info.appendChild(subs);
   }
 
+  // Сворачиваемое описание
   if (book.description) {
     const desc = document.createElement('div');
     desc.className = 'bp-desc';
@@ -121,8 +111,7 @@ function renderBook(book) {
       toggleBtn.textContent = isExpanded ? 'Свернуть ▴' : 'Читать полностью ▾';
     });
 
-    desc.appendChild(descText);
-    desc.appendChild(toggleBtn);
+    desc.append(descText, toggleBtn);
     info.appendChild(desc);
 
     requestAnimationFrame(() => {
@@ -132,8 +121,8 @@ function renderBook(book) {
     });
   }
 
+  // Прогресс и главная кнопка чтения
   const saved = getSavedBookProgress(book.id);
-
   if (saved && saved.percent > 0) {
     const progBox = document.createElement('div');
     progBox.style.cssText = 'margin:14px 0;padding:12px 14px;background:#1e293b;border:1px solid #334155;border-radius:10px;';
@@ -152,16 +141,18 @@ function renderBook(book) {
     resumeBtn.className = 'bp-read-btn';
     resumeBtn.href = `index.html?book=${book.id}&resume=1`;
     resumeBtn.textContent = `▶️ Продолжить (${saved.percent}%)`;
+    bindAgeProtectedLink(resumeBtn, isAdult);
     info.appendChild(resumeBtn);
   } else {
     const btn = document.createElement('a');
     btn.className = 'bp-read-btn';
     btn.href = 'index.html?book=' + book.id;
     btn.textContent = '📖 Читать онлайн';
+    bindAgeProtectedLink(btn, isAdult);
     info.appendChild(btn);
   }
 
-  // Кнопка добавления / удаления из «Моей библиотеки»
+  // Кнопка «Моя библиотека»
   const libBtn = document.createElement('button');
   libBtn.type = 'button';
   const updateLibBtnStyle = (added) => {
@@ -171,87 +162,69 @@ function renderBook(book) {
       : 'display:block;width:100%;margin-top:10px;padding:12px 16px;border-radius:12px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:700;font-size:15px;cursor:pointer;text-align:center;';
   };
   updateLibBtnStyle(isBookInLibrary(book.id));
-  libBtn.onclick = () => {
-    const nowAdded = toggleBookInLibrary(book.id);
-    updateLibBtnStyle(nowAdded);
-  };
+  libBtn.onclick = () => updateLibBtnStyle(toggleBookInLibrary(book.id));
   info.appendChild(libBtn);
 
-  // Оглавление со сворачиванием (если глав больше 5)
+  // Компактное оглавление
   if (book.chapters && book.chapters.length > 1) {
-    const tocBox = document.createElement('div');
-    tocBox.style.marginTop = '22px';
-    tocBox.style.paddingTop = '16px';
-    tocBox.style.borderTop = '1px solid #334155';
-
-    const tocTitle = document.createElement('div');
-    tocTitle.style.fontWeight = '700';
-    tocTitle.style.fontSize = '15px';
-    tocTitle.style.marginBottom = '10px';
-    tocTitle.textContent = `📑 Оглавление (${book.chapters.length})`;
-    tocBox.appendChild(tocTitle);
-
-    const list = document.createElement('div');
-    list.style.display = 'flex';
-    list.style.flexDirection = 'column';
-    list.style.gap = '6px';
-
-    const MAX_VISIBLE = 5;
-    const totalChapters = book.chapters.length;
-    const hiddenLinks = [];
-
-    book.chapters.forEach((chTitle, idx) => {
-      const isCurrent = saved && saved.chapterIdx === idx;
-      const link = document.createElement('a');
-      link.href = `index.html?book=${book.id}&ch=${idx}`;
-      link.textContent = `${idx + 1}. ${chTitle}${isCurrent ? '  •  📍 Вы здесь' : ''}`;
-      link.style.padding = '9px 12px';
-      link.style.background = isCurrent ? 'rgba(59,130,246,0.16)' : '#1e293b';
-      link.style.border = isCurrent ? '1px solid #3b82f6' : '1px solid #334155';
-      link.style.borderRadius = '8px';
-      link.style.color = '#f8fafc';
-      link.style.textDecoration = 'none';
-      link.style.fontSize = '14px';
-
-      // Скрываем главы после 5-й (кроме той, на которой сейчас читатель)
-      if (totalChapters > MAX_VISIBLE && idx >= MAX_VISIBLE && !isCurrent) {
-        link.style.display = 'none';
-        hiddenLinks.push(link);
-      }
-
-      list.appendChild(link);
-    });
-
-    tocBox.appendChild(list);
-
-    if (hiddenLinks.length > 0) {
-      const tocToggleBtn = document.createElement('button');
-      tocToggleBtn.type = 'button';
-      tocToggleBtn.className = 'bp-desc-toggle';
-      tocToggleBtn.style.display = 'inline-flex';
-      tocToggleBtn.style.marginTop = '12px';
-      tocToggleBtn.textContent = `Показать все главы (${totalChapters}) ▾`;
-
-      let isTocExpanded = false;
-      tocToggleBtn.addEventListener('click', () => {
-        isTocExpanded = !isTocExpanded;
-        hiddenLinks.forEach(item => {
-          item.style.display = isTocExpanded ? 'block' : 'none';
-        });
-        tocToggleBtn.textContent = isTocExpanded
-          ? 'Свернуть оглавление ▴'
-          : `Показать все главы (${totalChapters}) ▾`;
-      });
-
-      tocBox.appendChild(tocToggleBtn);
-    }
-
-    info.appendChild(tocBox);
+    renderBookToc(info, book, saved, isAdult);
   }
 
-  layout.appendChild(cover);
-  layout.appendChild(info);
+  layout.append(cover, info);
   wrap.appendChild(layout);
+}
+
+function renderBookToc(container, book, saved, isAdult) {
+  const tocBox = document.createElement('div');
+  tocBox.style.cssText = 'margin-top:22px;padding-top:16px;border-top:1px solid #334155;';
+
+  const tocTitle = document.createElement('div');
+  tocTitle.style.cssText = 'font-weight:700;font-size:15px;margin-bottom:10px;';
+  tocTitle.textContent = `📑 Оглавление (${book.chapters.length})`;
+  tocBox.appendChild(tocTitle);
+
+  const list = document.createElement('div');
+  list.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+
+  const MAX_VISIBLE = 5;
+  const totalChapters = book.chapters.length;
+  const hiddenLinks = [];
+
+  book.chapters.forEach((chTitle, idx) => {
+    const isCurrent = saved && saved.chapterIdx === idx;
+    const link = document.createElement('a');
+    link.href = `index.html?book=${book.id}&ch=${idx}`;
+    link.textContent = `${idx + 1}. ${chTitle}${isCurrent ? '  •  📍 Вы здесь' : ''}`;
+    link.style.cssText = `padding:9px 12px;background:${isCurrent ? 'rgba(59,130,246,0.16)' : '#1e293b'};border:1px solid ${isCurrent ? '#3b82f6' : '#334155'};border-radius:8px;color:#f8fafc;text-decoration:none;font-size:14px;`;
+    bindAgeProtectedLink(link, isAdult);
+
+    if (totalChapters > MAX_VISIBLE && idx >= MAX_VISIBLE && !isCurrent) {
+      link.style.display = 'none';
+      hiddenLinks.push(link);
+    }
+    list.appendChild(link);
+  });
+
+  tocBox.appendChild(list);
+
+  if (hiddenLinks.length > 0) {
+    const tocToggleBtn = document.createElement('button');
+    tocToggleBtn.type = 'button';
+    tocToggleBtn.className = 'bp-desc-toggle';
+    tocToggleBtn.style.cssText = 'display:inline-flex;margin-top:12px;';
+    tocToggleBtn.textContent = `Показать все главы (${totalChapters}) ▾`;
+
+    let isTocExpanded = false;
+    tocToggleBtn.addEventListener('click', () => {
+      isTocExpanded = !isTocExpanded;
+      hiddenLinks.forEach(item => { item.style.display = isTocExpanded ? 'block' : 'none'; });
+      tocToggleBtn.textContent = isTocExpanded ? 'Свернуть оглавление ▴' : `Показать все главы (${totalChapters}) ▾`;
+    });
+
+    tocBox.appendChild(tocToggleBtn);
+  }
+
+  container.appendChild(tocBox);
 }
 
 loadBook();
