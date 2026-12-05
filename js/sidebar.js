@@ -23,3 +23,15 @@ function selectNav(btn, action) {
     input.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 }
+
+function copySupportEmail(email, btnEl) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(email).then(() => {
+      const oldText = btnEl.textContent;
+      btnEl.textContent = '✅ Почта скопирована';
+      setTimeout(() => { btnEl.textContent = oldText; }, 2000);
+    });
+  } else {
+    prompt('Скопируй почту для связи:', email);
+  }
+}
