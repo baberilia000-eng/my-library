@@ -187,6 +187,13 @@ function renderBooks() {
     const coverWrap = document.createElement('div');
     coverWrap.className = 'book-cover';
 
+    if (book.ageRating) {
+      const ageBadge = document.createElement('span');
+      ageBadge.className = 'book-age-badge' + (book.ageRating === '18+' ? ' age-18' : '');
+      ageBadge.textContent = book.ageRating;
+      coverWrap.appendChild(ageBadge);
+    }
+
     if (book.cover) {
       const img = document.createElement('img');
       img.src = toFastCdnUrl(book.cover);
