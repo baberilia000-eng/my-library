@@ -81,6 +81,32 @@
   transform: scale(1.03);
 }
 
+/* Возрастная плашка на обложке */
+.book-age-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.book-age-badge.age-18 {
+  background: #dc2626;
+  border-color: #f87171;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.6);
+}
+
 /* Заглушка без обложки (сохраняет аккуратную рамку внутри) */
 .cover-stub {
   width: calc(100% - 28px);
