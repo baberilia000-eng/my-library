@@ -18,21 +18,24 @@ RAW_BASE_URL = PROTO + RAW_HOST + "/" + GITHUB_USER + "/" + STORAGE_REPO + "/" +
 WIKI_HOST = "ru" + "." + "wikisource" + "." + "org"
 WIKI_API = PROTO + WIKI_HOST + "/w/api.php"
 
-# Берём по 5 крупных книг за запуск, чтобы не упираться в лимиты сервера
 MAX_BOOKS_PER_RUN = 5
 MIN_TOTAL_LENGTH = 15000
 
-# Стоп-слова, чтобы не качать законы, кодексы и инструкции
 BANNED_WORDS = [
     "кодекс", "закон", "устав", "правила", "приказ", "постановление",
-    "конституция", "регламент", "инструкция", "положение", "договор"
+    "конституция", "регламент", "инструкция", "положение", "договор",
+    "(до)", "скан", "pdf"
 ]
 
-# Запросы только по художественным книгам
+# Стоп-слова для названий подстраниц (отсекаем сканы и дореволюционные версии)
+BANNED_SUBPAGE_WORDS = [
+    "(до)", "дореволюц", "скан", "примечан", "комментар", "черновик", "вариант", "указатель"
+]
+
 SEARCH_QUERIES = [
-    ("intitle:\"Глава 1\" роман", "Классика", ["Русская классика"]),
+    ("intitle:\"Глава первая\" роман", "Классика", ["Русская классика"]),
+    ("intitle:\"Глава I\" роман", "Классика", ["Русская классика"]),
     ("intitle:\"Глава 1\" повесть", "Классика", ["Русская классика"]),
-    ("intitle:\"Часть первая\" роман", "Классика", ["Русская классика"]),
     ("intitle:\"Глава 1\" фантастика", "Фантастика", ["Научная фантастика"])
 ]
 
@@ -40,9 +43,8 @@ def wiki_request(params):
     query = urllib.parse.urlencode(params)
     url = WIKI_API + "?" + query
     headers = {
-        "User-Agent": "LIBHUB-ReaderBot/5.0 (https://github.com; baberilia000@gmail.com)"
+        "User-Agent": "LIBHUB-ReaderBot/6.0 (https://github.com; baberilia000@gmail.com)"
     }
-    
     for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers=headers)
@@ -51,13 +53,17 @@ def wiki_request(params):
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 wait_sec = 15 * (attempt + 1)
-                print("Сервер попросил паузу (429), жду " + str(wait_sec) + " сек...")
+                print("Пауза 429, жду " + str(wait_sec) + " сек...")
                 time.sleep(wait_sec)
             else:
                 raise
     return {}
 
 def clean_wiki_text(text):
+    # Если внутри текста есть ссылки на страницы PDF-сканов — бракуем такую главу
+    if "Страница:" in text or ".pdf/" in text or ".djvu/" in text:
+        return ""
+
     lines = text.splitlines()
     clean_lines = []
     for line in lines:
@@ -72,7 +78,6 @@ def clean_wiki_text(text):
     return re.sub(r'\n{3,}', '\n\n', result).strip()
 
 def get_multiple_pages_text(titles_list):
-    # Скачиваем до 20 глав за ОДИН запрос к серверу
     results_map = {}
     for i in range(0, len(titles_list), 20):
         batch = titles_list[i:i + 20]
@@ -100,7 +105,15 @@ def get_subpages(base_title):
         "aplimit": "40",
         "format": "json"
     })
-    return [p["title"] for p in data.get("query", {}).get("allpages", [])]
+    valid_subs = []
+    for p in data.get("query", {}).get("allpages", []):
+        sub_title = p["title"]
+        low_sub = sub_title.lower()
+        # Пропускаем дореволюционные и технические подстраницы
+        if any(bad in low_sub for bad in BANNED_SUBPAGE_WORDS):
+            continue
+        valid_subs.append(sub_title)
+    return valid_subs
 
 def parse_title_and_author(raw_title):
     match = re.match(r'^(.*?)\s*\(([^)]+)\)$', raw_title)
@@ -168,7 +181,7 @@ def main():
                 if len(subpages) < 2:
                     continue
 
-                print("Скачиваю книгу пакетом: " + title + " (глав: " + str(len(subpages)) + ")")
+                print("Скачиваю чистые главы: " + title + " (" + str(len(subpages)) + " шт.)")
                 target_subs = subpages[:40]
                 texts_map = get_multiple_pages_text(target_subs)
 
