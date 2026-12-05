@@ -123,7 +123,7 @@ body:has(.reader-overlay.open) {
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 20px 16px 60px;
+  padding: 24px 16px 60px;
 }
 
 .reader-text {
@@ -137,16 +137,23 @@ body:has(.reader-overlay.open) {
   word-break: break-word;
 }
 
+/* Титульный заголовок книги и автор по центру */
 .reader-text h1 {
-  font-size: 24px;
-  margin-bottom: 6px;
+  font-size: 26px;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 8px;
   line-height: 1.25;
 }
 
 .reader-meta {
-  opacity: 0.7;
-  font-size: 14px;
-  margin-bottom: 20px;
+  text-align: center;
+  opacity: 0.75;
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 26px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
 }
 
 .reader-chapter-heading {
