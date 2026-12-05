@@ -154,3 +154,49 @@
 <script src="js/main.js"></script>
 </body>
 </html>
+<script>
+function splitImportedIntoChapters() {
+  if (!loadedFileText) return;
+
+  const CHUNK_SIZE = 15000; // ~15 000 символов на главу
+  const paragraphs = loadedFileText.split(/\n\s*\n/);
+  const res = [];
+  let buf = [];
+  let len = 0;
+
+  for (const p of paragraphs) {
+    const clean = p.trim();
+    if (!clean) continue;
+
+    if (len > 0 && len + clean.length > CHUNK_SIZE) {
+      res.push({
+        title: `Глава ${res.length + 1}`,
+        content: buf.join('\n\n'),
+        collapsed: true
+      });
+      buf = [clean];
+      len = clean.length;
+    } else {
+      buf.push(clean);
+      len += clean.length;
+    }
+  }
+
+  if (buf.length) {
+    res.push({
+      title: `Глава ${res.length + 1}`,
+      content: buf.join('\n\n'),
+      collapsed: true
+    });
+  }
+
+  if (res.length > 1) {
+    res[0].collapsed = false;
+    chaptersList = res;
+    renderChaptersEditor();
+    alert(`Готово! Книга разбита на частей: ${res.length}`);
+  } else {
+    alert('Текст слишком короткий для деления.');
+  }
+}
+</script>
