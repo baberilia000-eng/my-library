@@ -1,29 +1,6 @@
 {
   "books": [
     {
-      "id": 1796469914804,
-      "title": "Духовные оды",
-      "author": "Gavriil Romanovich Derzhavin",
-      "genre": "Классика",
-      "subgenres": [
-        "Русская классика"
-      ],
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469914804.jpg",
-      "description": "-            Г.Р.Державин. Духовные оды.        МОЛИТВА      Кто может, Господи, Твои уставы знать?  Предел Твоих судеб кто может испытать?  Котора буйна тварь столь в мыслях вознесется,  Что твердость никогда ее не потрясется?  Кто скажет...",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469914804.txt",
-      "chapters": [
-        "Глава 1",
-        "Глава 2",
-        "Глава 3",
-        "Глава 4",
-        "Глава 5",
-        "Глава 6",
-        "Глава 7",
-        "Глава 8"
-      ],
-      "placement": "home"
-    },
-    {
       "id": 1796469912588,
       "title": "1001 задача для умственного счета",
       "author": "Sergei Aleksandrovich Rachinskii",
