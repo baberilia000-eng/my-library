@@ -1,25 +1,6 @@
 {
   "books": [
     {
-      "id": 1796470994269,
-      "title": "Московия в представлении иностранцев XVI-XVII в.",
-      "author": "P. N. (Pavel Natanovich) Apostol",
-      "genre": "Классика",
-      "subgenres": [
-        "Русская классика"
-      ],
-      "cover": "",
-      "description": "Produced by David Starner, cinnabar and the Online  Distributed Proofreaders Europe at http://dp.rastko.net            Г.К. ЛУКОМСКІЙ    МОСКОВІЯ ВЪ ПРЕДСТАВЛЕНІИ ИНОСТРАНЦЕВЪ ХVI-ХVII в.    ОЧЕРКИ П.Н. АПОСТОЛА    [Illustration]      Худож...",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796470994269.txt",
-      "chapters": [
-        "Глава 1",
-        "Глава 2",
-        "Глава 3",
-        "Глава 4"
-      ],
-      "placement": "home"
-    },
-    {
       "id": 1796470991720,
       "title": "Духовные оды",
       "author": "Gavriil Romanovich Derzhavin",
