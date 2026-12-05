@@ -1,27 +1,15 @@
 const bookId = new URLSearchParams(window.location.search).get('id');
 
-function showEmpty(msg) {
-  const wrap = document.getElementById('bookPage');
-  wrap.innerHTML = '<p class="bp-empty">' + msg + '</p>';
-}
-
 async function loadBook() {
-  if (!bookId) {
-    showEmpty('Книга не указана. Вернись к списку и выбери книгу.');
-    document.title = 'LIBHUB';
-    return;
-  }
-
+  const wrap = document.getElementById('bookPage');
   try {
     const res = await fetch('books.json?v=' + Date.now());
-    if (!res.ok) throw new Error('books.json недоступен, код ' + res.status);
-
+    if (!res.ok) throw new Error('books.json недоступен');
     const data = await res.json();
-    const books = data.books || [];
-    const book = books.find(b => String(b.id) === String(bookId));
+    const book = (data.books || []).find(b => String(b.id) === String(bookId));
 
     if (!book) {
-      showEmpty('Книга не найдена. Возможно, она была удалена.');
+      wrap.innerHTML = '<p class="bp-empty">Книга не найдена. Возможно, она была удалена.</p>';
       document.title = 'Книга не найдена — LIBHUB';
       return;
     }
@@ -29,8 +17,7 @@ async function loadBook() {
     document.title = book.title + ' — LIBHUB';
     renderBook(book);
   } catch (e) {
-    console.error('Ошибка загрузки книги:', e);
-    showEmpty('Не удалось загрузить книгу: ' + e.message + '. Проверь интернет и обнови страницу.');
+    wrap.innerHTML = '<p class="bp-empty">Не удалось загрузить книгу. Проверь интернет и обнови страницу.</p>';
   }
 }
 
@@ -41,6 +28,7 @@ function renderBook(book) {
   const layout = document.createElement('div');
   layout.className = 'bp-layout';
 
+  // Обложка
   const cover = document.createElement('div');
   cover.className = 'bp-cover';
   if (book.cover) {
@@ -52,6 +40,7 @@ function renderBook(book) {
     cover.textContent = book.title;
   }
 
+  // Информация
   const info = document.createElement('div');
   info.className = 'bp-info';
 
@@ -96,6 +85,43 @@ function renderBook(book) {
   btn.href = 'index.html?book=' + book.id;
   btn.textContent = '📖 Читать онлайн';
   info.appendChild(btn);
+
+  // Оглавление на странице книги, если глав больше одной
+  if (book.chapters && book.chapters.length > 1) {
+    const tocBox = document.createElement('div');
+    tocBox.style.marginTop = '22px';
+    tocBox.style.paddingTop = '16px';
+    tocBox.style.borderTop = '1px solid #334155';
+
+    const tocTitle = document.createElement('div');
+    tocTitle.style.fontWeight = '700';
+    tocTitle.style.fontSize = '15px';
+    tocTitle.style.marginBottom = '10px';
+    tocTitle.textContent = `📑 Оглавление (${book.chapters.length})`;
+    tocBox.appendChild(tocTitle);
+
+    const list = document.createElement('div');
+    list.style.display = 'flex';
+    list.style.flexDirection = 'column';
+    list.style.gap = '6px';
+
+    book.chapters.forEach((chTitle, idx) => {
+      const link = document.createElement('a');
+      link.href = `index.html?book=${book.id}&ch=${idx}`;
+      link.textContent = `${idx + 1}. ${chTitle}`;
+      link.style.padding = '9px 12px';
+      link.style.background = '#1e293b';
+      link.style.border = '1px solid #334155';
+      link.style.borderRadius = '8px';
+      link.style.color = '#f8fafc';
+      link.style.textDecoration = 'none';
+      link.style.fontSize = '14px';
+      list.appendChild(link);
+    });
+
+    tocBox.appendChild(list);
+    info.appendChild(tocBox);
+  }
 
   layout.appendChild(cover);
   layout.appendChild(info);
