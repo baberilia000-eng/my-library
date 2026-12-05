@@ -1,14 +1,3 @@
 {
-  "books": [
-    {
-      "id": 1796411989423,
-      "title": "Ejj",
-      "author": "Nsne",
-      "genre": "Фэнтези",
-      "subgenres": [],
-      "cover": "",
-      "description": "Snn",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796411989423.txt"
-    }
-  ]
+  "books": []
 }
