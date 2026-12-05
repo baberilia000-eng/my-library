@@ -1,6 +1,20 @@
 {
   "books": [
     {
+      "id": 1796433807388,
+      "title": "Dd",
+      "author": "Ddd",
+      "genre": "Фантастика",
+      "subgenres": [
+        "Постапокалипсис",
+        "Боевая фантастика",
+        "Стимпанк"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796433807388.jpg",
+      "description": "Erre",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796433807388.txt"
+    },
+    {
       "id": 1796433568307,
       "title": "Rff",
       "author": "Cffgg",
