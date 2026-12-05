@@ -1,6 +1,5 @@
 /* ============================================================
    LIBHUB — страница книги. Полная замена book.css.
-   Имена классов не менялись — HTML/JS трогать не нужно.
    ============================================================ */
 
 /* --- Ссылка «назад» --- */
@@ -93,9 +92,12 @@
   display: block;
 }
 
-/* --- Информация справа --- */
+/* --- Информация справа (фикс ширины на мобильных) --- */
 .bp-info {
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .bp-title {
@@ -108,6 +110,8 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   animation: bpRise .55s ease .08s both;
 }
 
@@ -115,6 +119,7 @@
   color: var(--muted);
   font-size: 15px;
   margin-bottom: 16px;
+  overflow-wrap: anywhere;
   animation: bpRise .55s ease .14s both;
 }
 
@@ -138,6 +143,7 @@
 .bp-subs {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   margin-bottom: 18px;
   animation: bpRise .55s ease .26s both;
@@ -171,7 +177,50 @@
   border-radius: 14px;
   background: rgba(255, 255, 255, .03);
   border-left: 3px solid var(--accent);
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
   animation: bpRise .55s ease .32s both;
+}
+
+/* Внутренний текст описания для обрезки до 4 строк */
+.bp-desc-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  transition: all 0.25s ease;
+}
+
+/* Когда описание развёрнуто */
+.bp-desc.expanded .bp-desc-text {
+  -webkit-line-clamp: unset;
+  display: block;
+}
+
+/* Кнопка «Читать полностью / Свернуть» */
+.bp-desc-toggle {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #60a5fa !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.bp-desc-toggle:hover {
+  color: #93c5fd !important;
+  text-decoration: underline;
 }
 
 /* --- Кнопка «Читать онлайн» с бегущим бликом --- */
@@ -189,6 +238,7 @@
   letter-spacing: .3px;
   padding: 15px 34px;
   border-radius: 14px;
+  box-sizing: border-box;
   box-shadow:
     0 8px 24px rgba(59, 130, 246, .35),
     inset 0 1px 0 rgba(255, 255, 255, .25);
@@ -246,7 +296,7 @@
     flex-direction: column;
     align-items: center;
     gap: 18px;
-    padding: 22px 18px;
+    padding: 22px 16px;
     text-align: center;
   }
   .bp-cover {
@@ -262,6 +312,7 @@
     width: 100%;
   }
 }
+
 /* --- ФИКС СКРОЛЛА ЧИТАЛКИ --- */
 #reader-container,
 #reader,
@@ -275,7 +326,7 @@
   overflow-y: auto !important;
   -webkit-overflow-scrolling: touch !important;
   z-index: 9999 !important;
-  background-color: #0b0e14 !important; /* Цвет фона читалки */
+  background-color: #0b0e14 !important;
   padding: 20px !important;
   box-sizing: border-box !important;
 }
@@ -289,5 +340,5 @@ body.reader-open .book-card {
 /* Блокируем скролл у всей страницы, пока открыта читалка */
 body.reader-open {
   overflow: hidden !important;
-  position: static !important; /* На случай, если JS что-то накрутил */
+  position: static !important;
 }
