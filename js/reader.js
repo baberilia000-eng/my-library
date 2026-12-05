@@ -19,6 +19,16 @@ function parseBookPayload(rawText) {
 }
 
 async function openReader(book, startChapterIdx) {
+  if (book.ageRating === '18+' && typeof askAgeConfirmation === 'function') {
+    return askAgeConfirmation(
+      () => startReaderSession(book, startChapterIdx),
+      () => { window.location.href = 'book.html?id=' + book.id; }
+    );
+  }
+  startReaderSession(book, startChapterIdx);
+}
+
+async function startReaderSession(book, startChapterIdx) {
   ensureReaderProgressUI();
   toggleZenMode(false);
   currentReaderBook = book;
