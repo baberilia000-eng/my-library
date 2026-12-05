@@ -177,6 +177,7 @@ function renderBook(book) {
   };
   info.appendChild(libBtn);
 
+  // Оглавление со сворачиванием (если глав больше 5)
   if (book.chapters && book.chapters.length > 1) {
     const tocBox = document.createElement('div');
     tocBox.style.marginTop = '22px';
@@ -195,6 +196,10 @@ function renderBook(book) {
     list.style.flexDirection = 'column';
     list.style.gap = '6px';
 
+    const MAX_VISIBLE = 5;
+    const totalChapters = book.chapters.length;
+    const hiddenLinks = [];
+
     book.chapters.forEach((chTitle, idx) => {
       const isCurrent = saved && saved.chapterIdx === idx;
       const link = document.createElement('a');
@@ -207,10 +212,40 @@ function renderBook(book) {
       link.style.color = '#f8fafc';
       link.style.textDecoration = 'none';
       link.style.fontSize = '14px';
+
+      // Скрываем главы после 5-й (кроме той, на которой сейчас читатель)
+      if (totalChapters > MAX_VISIBLE && idx >= MAX_VISIBLE && !isCurrent) {
+        link.style.display = 'none';
+        hiddenLinks.push(link);
+      }
+
       list.appendChild(link);
     });
 
     tocBox.appendChild(list);
+
+    if (hiddenLinks.length > 0) {
+      const tocToggleBtn = document.createElement('button');
+      tocToggleBtn.type = 'button';
+      tocToggleBtn.className = 'bp-desc-toggle';
+      tocToggleBtn.style.display = 'inline-flex';
+      tocToggleBtn.style.marginTop = '12px';
+      tocToggleBtn.textContent = `Показать все главы (${totalChapters}) ▾`;
+
+      let isTocExpanded = false;
+      tocToggleBtn.addEventListener('click', () => {
+        isTocExpanded = !isTocExpanded;
+        hiddenLinks.forEach(item => {
+          item.style.display = isTocExpanded ? 'block' : 'none';
+        });
+        tocToggleBtn.textContent = isTocExpanded
+          ? 'Свернуть оглавление ▴'
+          : `Показать все главы (${totalChapters}) ▾`;
+      });
+
+      tocBox.appendChild(tocToggleBtn);
+    }
+
     info.appendChild(tocBox);
   }
 
