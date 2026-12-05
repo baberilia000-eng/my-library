@@ -10,8 +10,10 @@ STORAGE_REPO = "libhub-storage"
 BRANCH = "main"
 BOOKS_JSON_PATH = "books.json"
 
-# Базовый адрес для прямых ссылок на тексты и обложки
-RAW_BASE_URL = "https://" + "https://githubusercontent.com" + GITHUB_USER + "/" + STORAGE_REPO + "/" + BRANCH
+# Собираем базовый адрес строго через плюс по кускам
+PROTO = "ht" + "tps" + "://"
+RAW_HOST = "raw" + "." + "github" + "usercontent" + "." + "com"
+RAW_BASE_URL = PROTO + RAW_HOST + "/" + GITHUB_USER + "/" + STORAGE_REPO + "/" + BRANCH
 
 # Сколько новых книг заливать за один запуск робота
 MAX_BOOKS_PER_RUN = 15
@@ -84,7 +86,11 @@ def main():
 
     existing_titles = {b["title"].strip().lower() for b in catalog["books"]}
     added = 0
-    page_url = "https://" + "https://gutendex.com"
+
+    # Собираем адрес каталога строго через плюс по кускам
+    api_host = "gutendex" + "." + "com"
+    api_path = "/books/" + "?languages=ru"
+    page_url = PROTO + api_host + api_path
 
     while page_url and added < MAX_BOOKS_PER_RUN:
         print("Проверяю каталог: " + page_url)
