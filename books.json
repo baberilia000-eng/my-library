@@ -1,6 +1,107 @@
 {
   "books": [
     {
+      "id": 1796469920983,
+      "title": "Женское международное движение: Сборник статей",
+      "author": "Various",
+      "genre": "Классика",
+      "subgenres": [
+        "Русская классика"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469920983.jpg",
+      "description": "Produced by Karina Aleksandrova and the Online Distributed  Proofreaders Europe at http://dp.rastko.net. This file was  produced from images generously made available by  Biografia.ru.              =Российская Социалистическая Федеративная...",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469920983.txt",
+      "chapters": [
+        "Глава 1",
+        "Глава 2"
+      ],
+      "placement": "filter"
+    },
+    {
+      "id": 1796469918893,
+      "title": "Московия в представлении иностранцев XVI-XVII в.",
+      "author": "P. N. (Pavel Natanovich) Apostol",
+      "genre": "Классика",
+      "subgenres": [
+        "Русская классика"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469918893.jpg",
+      "description": "Produced by David Starner, cinnabar and the Online  Distributed Proofreaders Europe at http://dp.rastko.net            Г.К. ЛУКОМСКІЙ    МОСКОВІЯ ВЪ ПРЕДСТАВЛЕНІИ ИНОСТРАНЦЕВЪ ХVI-ХVII в.    ОЧЕРКИ П.Н. АПОСТОЛА    [Illustration]      Худож...",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469918893.txt",
+      "chapters": [
+        "Глава 1",
+        "Глава 2",
+        "Глава 3",
+        "Глава 4"
+      ],
+      "placement": "filter"
+    },
+    {
+      "id": 1796469916753,
+      "title": "Красавице, которая нюхала табак",
+      "author": "Aleksandr Sergeevich Pushkin",
+      "genre": "Классика",
+      "subgenres": [
+        "Русская классика"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469916753.jpg",
+      "description": "Produced by Leon Kuperman                  Красавице, которая нюхала        табак  Возможно ль? вместо роз, Амуром  насажденных,  Тюльпанов, гордо наклоненных,  Душистых ландышей, ясминов и лилей,  Которых ты всегда любила  И прежде всякий...",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469916753.txt",
+      "chapters": [
+        "Глава 1"
+      ],
+      "placement": "filter"
+    },
+    {
+      "id": 1796469914804,
+      "title": "Духовные оды",
+      "author": "Gavriil Romanovich Derzhavin",
+      "genre": "Классика",
+      "subgenres": [
+        "Русская классика"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469914804.jpg",
+      "description": "-            Г.Р.Державин. Духовные оды.        МОЛИТВА      Кто может, Господи, Твои уставы знать?  Предел Твоих судеб кто может испытать?  Котора буйна тварь столь в мыслях вознесется,  Что твердость никогда ее не потрясется?  Кто скажет...",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469914804.txt",
+      "chapters": [
+        "Глава 1",
+        "Глава 2",
+        "Глава 3",
+        "Глава 4",
+        "Глава 5",
+        "Глава 6",
+        "Глава 7",
+        "Глава 8"
+      ],
+      "placement": "filter"
+    },
+    {
+      "id": 1796469912588,
+      "title": "1001 задача для умственного счета",
+      "author": "Sergei Aleksandrovich Rachinskii",
+      "genre": "Классика",
+      "subgenres": [
+        "Русская классика"
+      ],
+      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469912588.jpg",
+      "description": "-            С.А.Рачинский. 1001 задача для умственного счета    Из книги: И.И.Баврин \"Сельский учитель С.А.Рачинский и его задачи для  умственного счета.\" М., Физматлит, 2003    Ниже приводятся задачи из задачника С. А. Рачинского «1001 за...",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469912588.txt",
+      "chapters": [
+        "Глава 1",
+        "Глава 2",
+        "Глава 3",
+        "Глава 4",
+        "Глава 5",
+        "Глава 6",
+        "Глава 7",
+        "Глава 8",
+        "Глава 9",
+        "Глава 10",
+        "Глава 11"
+      ],
+      "placement": "filter"
+    },
+    {
       "id": 1796462476631,
       "title": "Hhhh",
       "author": "Hhhhh",
