@@ -1,20 +1,6 @@
 {
   "books": [
     {
-      "id": 1796416192955,
-      "title": "Не",
-      "author": "Не",
-      "genre": "Приключения и боевик",
-      "subgenres": [
-        "Сталкеры и аномалии",
-        "Исторические приключения",
-        "Шпионаж и спецоперации"
-      ],
-      "cover": "",
-      "description": "Уа",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796416192955.txt"
-    },
-    {
       "id": 1796412052061,
       "title": "Djdnn",
       "author": "Nsnsn",
