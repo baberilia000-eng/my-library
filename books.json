@@ -1,3 +1,18 @@
 {
-  "books": []
+  "books": [
+    {
+      "id": 1796488645552,
+      "title": "neuroset_1536_dataset",
+      "author": "Sjhjshdhd",
+      "genre": "Детектив и триллер",
+      "subgenres": [],
+      "placement": "home",
+      "cover": "",
+      "description": "Djdjjejehheh",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796488645552.txt",
+      "chapters": [
+        "Глава 1"
+      ]
+    }
+  ]
 }
