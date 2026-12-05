@@ -18,7 +18,7 @@ RAW_BASE_URL = PROTO + RAW_HOST + "/" + GITHUB_USER + "/" + STORAGE_REPO + "/" +
 # Сколько полноценных книг заливать за один запуск робота
 MAX_BOOKS_PER_RUN = 15
 
-# Минимальная длина текста (отсеиваем короткие стихи, статьи и брошюры)
+# Минимальная длина текста (отсеиваем короткие стихи и брошюры)
 MIN_TEXT_LENGTH = 25000
 
 # Перевод имён популярных авторов на русский
@@ -56,14 +56,30 @@ def fetch_text(url):
         return resp.read().decode("utf-8", errors="ignore")
 
 def clean_gutenberg_text(text):
-    # Вырезаем техническую шапку и концовку библиотеки
+    # 1. Вырезаем главную техническую шапку и подвал
     start_match = re.search(r"\*\*\* START OF (THE|THIS) PROJECT GUTENBERG EBOOK.*?\*\*\*", text, re.IGNORECASE)
     if start_match:
         text = text[start_match.end():]
     end_match = re.search(r"\*\*\* END OF (THE|THIS) PROJECT GUTENBERG EBOOK.*?\*\*\*", text, re.IGNORECASE)
     if end_match:
         text = text[:end_match.start()]
-    return text.strip()
+
+    # 2. Убираем начальные английские абзацы волонтёров (Produced by...)
+    paragraphs = re.split(r'\r?\n\s*\r?\n', text.strip())
+    clean_paragraphs = []
+    russian_started = False
+
+    for p in paragraphs:
+        if not russian_started:
+            # Считаем русские буквы в абзаце
+            ru_letters = len(re.findall(r'[а-яА-ЯёЁ]', p))
+            if ru_letters >= 5:
+                russian_started = True
+                clean_paragraphs.append(p)
+        else:
+            clean_paragraphs.append(p)
+
+    return "\n\n".join(clean_paragraphs).strip()
 
 def format_author(authors_list):
     if not authors_list:
@@ -72,8 +88,7 @@ def format_author(authors_list):
     if "," in raw_name:
         parts = [p.strip() for p in raw_name.split(",", 1)]
         raw_name = parts[1] + " " + parts[0]
-    
-    # Проверяем по словарю русских имён
+
     ru_name = AUTHORS_RU.get(raw_name.lower())
     if ru_name:
         return ru_name
@@ -82,7 +97,6 @@ def format_author(authors_list):
     return raw_name
 
 def split_into_chapters(raw_text):
-    # Делим по заголовкам глав или частей
     parts = re.split(r'(?m)^((?:Глава|ГЛАВА|Часть|ЧАСТЬ|Письмо|ПИСЬМО)\s+[0-9IVXLCDM]+[^\n]*)$', raw_text)
     chapters = []
 
@@ -93,7 +107,6 @@ def split_into_chapters(raw_text):
             if len(ch_content) > 300:
                 chapters.append({"title": ch_title, "content": ch_content})
 
-    # Если глав в тексте нет — режем на удобные страницы по 15 000 символов
     if not chapters:
         chunk_size = 15000
         for idx in range(0, len(raw_text), chunk_size):
@@ -130,7 +143,6 @@ def main():
     existing_titles = {b["title"].strip().lower() for b in catalog["books"]}
     added = 0
 
-    # Собираем адрес каталога строго через плюс по кускам
     api_host = "gutendex" + "." + "com"
     api_path = "/books/" + "?languages=ru"
     page_url = PROTO + api_host + api_path
@@ -159,8 +171,7 @@ def main():
                 print("Проверяю книгу: " + title)
                 raw_text = fetch_text(txt_url)
                 clean_text = clean_gutenberg_text(raw_text)
-                
-                # Пропускаем короткие стихи и мелкие тексты
+
                 if len(clean_text) < MIN_TEXT_LENGTH:
                     print("Пропущено (слишком короткий текст): " + title)
                     continue
@@ -172,7 +183,6 @@ def main():
                 book_id = int(time.time() * 1000) + added
                 text_filename = str(book_id) + ".txt"
 
-                # Сохраняем текст в твоём формате libhub-chapters-v1
                 text_payload = {
                     "format": "libhub-chapters-v1",
                     "chapters": chapters_data
