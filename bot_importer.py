@@ -17,20 +17,21 @@ RAW_BASE_URL = PROTO + RAW_HOST + "/" + GITHUB_USER + "/" + STORAGE_REPO + "/" +
 WIKI_HOST = "ru" + "." + "wikisource" + "." + "org"
 WIKI_API = PROTO + WIKI_HOST + "/w/api.php"
 
-MAX_BOOKS_PER_RUN = 10
+MAX_BOOKS_PER_RUN = 15
 MIN_TOTAL_LENGTH = 15000
 
-CATEGORIES = [
-    ("Категория:Романы на русском языке", "Классика", ["Русская классика"]),
-    ("Категория:Повести на русском языке", "Классика", ["Русская классика"]),
-    ("Категория:Фантастика на русском языке", "Фантастика", ["Научная фантастика"]),
-    ("Категория:Рассказы на русском языке", "Классика", ["Русская классика"])
+# Поисковые запросы, по которым в Викитеке находятся тысячи готовых книг с главами
+SEARCH_QUERIES = [
+    ("intitle:\"Глава 1\"", "Классика", ["Русская классика"]),
+    ("intitle:\"Часть первая\"", "Классика", ["Русская классика"]),
+    ("intitle:\"Глава I\"", "Классика", ["Русская классика"]),
+    ("фантастика роман глава", "Фантастика", ["Научная фантастика"])
 ]
 
 def wiki_request(params):
     query = urllib.parse.urlencode(params)
     url = WIKI_API + "?" + query
-    req = urllib.request.Request(url, headers={"User-Agent": "LIBHUB-Bot/3.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "LIBHUB-Bot/4.0"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -82,18 +83,6 @@ def parse_title_and_author(raw_title):
         return title, "Классик литературы"
     return raw_title.strip(), "Классик литературы"
 
-def split_single_text(raw_text):
-    chunk_size = 15000
-    chapters = []
-    for idx in range(0, len(raw_text), chunk_size):
-        chunk = raw_text[idx:idx + chunk_size].strip()
-        if chunk:
-            chapters.append({
-                "title": "Глава " + str(len(chapters) + 1),
-                "content": chunk
-            })
-    return chapters
-
 def main():
     os.makedirs("storage_repo/texts", exist_ok=True)
     os.makedirs("storage_repo/covers", exist_ok=True)
@@ -105,60 +94,60 @@ def main():
         catalog = {"books": []}
 
     existing_titles = {b["title"].strip().lower() for b in catalog["books"]}
+    checked_bases = set()
     added = 0
 
-    for cat_name, genre, subgenres in CATEGORIES:
+    for query_str, genre, subgenres in SEARCH_QUERIES:
         if added >= MAX_BOOKS_PER_RUN:
             break
 
-        print("Проверяю категорию: " + cat_name)
-        cmcontinue = None
+        print("Ищу книги по запросу: " + query_str)
+        sroffset = 0
 
-        while added < MAX_BOOKS_PER_RUN:
-            params = {
+        while added < MAX_BOOKS_PER_RUN and sroffset < 200:
+            data = wiki_request({
                 "action": "query",
-                "list": "categorymembers",
-                "cmtitle": cat_name,
-                "cmtype": "page",
-                "cmlimit": "50",
+                "list": "search",
+                "srsearch": query_str,
+                "srlimit": "50",
+                "sroffset": str(sroffset),
                 "format": "json"
-            }
-            if cmcontinue:
-                params["cmcontinue"] = cmcontinue
-
-            data = wiki_request(params)
-            members = data.get("query", {}).get("categorymembers", [])
-            if not members:
+            })
+            results = data.get("query", {}).get("search", [])
+            if not results:
                 break
 
-            for page in members:
+            for item in results:
                 if added >= MAX_BOOKS_PER_RUN:
                     break
 
-                raw_page_title = page.get("title", "")
-                if "/" in raw_page_title or ":" in raw_page_title:
+                found_title = item.get("title", "")
+                if "/" not in found_title:
                     continue
 
-                title, author_name = parse_title_and_author(raw_page_title)
+                # Берём корневое название книги до первого слэша
+                base_title = found_title.split("/", 1)[0].strip()
+                if base_title in checked_bases:
+                    continue
+                checked_bases.add(base_title)
+
+                title, author_name = parse_title_and_author(base_title)
                 if not title or title.lower() in existing_titles:
                     continue
 
                 try:
-                    chapters_data = []
-                    subpages = get_subpages(raw_page_title)
+                    subpages = get_subpages(base_title)
+                    if len(subpages) < 2:
+                        continue
 
-                    if subpages:
-                        print("Найдены главы для: " + title + " (" + str(len(subpages)) + " шт.)")
-                        for sub in subpages[:30]:
-                            ch_text = get_page_text(sub)
-                            if len(ch_text) > 300:
-                                ch_name = sub.split("/", 1)[1].replace("/", " — ")
-                                chapters_data.append({"title": ch_name[:60], "content": ch_text})
-                            time.sleep(0.3)
-                    else:
-                        full_text = get_page_text(raw_page_title)
-                        if len(full_text) >= MIN_TOTAL_LENGTH:
-                            chapters_data = split_single_text(full_text)
+                    print("Собираю книгу: " + title + " (найдено глав: " + str(len(subpages)) + ")")
+                    chapters_data = []
+                    for sub in subpages[:40]:
+                        ch_text = get_page_text(sub)
+                        if len(ch_text) > 300:
+                            ch_name = sub.split("/", 1)[1].replace("/", " — ")
+                            chapters_data.append({"title": ch_name[:60], "content": ch_text})
+                        time.sleep(0.25)
 
                     total_chars = sum(len(c["content"]) for c in chapters_data)
                     if total_chars < MIN_TOTAL_LENGTH or not chapters_data:
@@ -193,20 +182,17 @@ def main():
                     catalog["books"].insert(0, book_entry)
                     existing_titles.add(title.lower())
                     added += 1
-                    print("Успешно добавлена книга: " + title + " (глав: " + str(len(chapters_data)) + ")")
-                    time.sleep(0.5)
+                    print("Готово! Добавлена книга: " + title)
 
                 except Exception as e:
-                    print("Пропуск '" + raw_page_title + "': " + str(e))
+                    print("Ошибка на книге '" + base_title + "': " + str(e))
 
-            cmcontinue = data.get("continue", {}).get("cmcontinue")
-            if not cmcontinue:
-                break
+            sroffset += 50
 
     with open(BOOKS_JSON_PATH, "w", encoding="utf-8") as f:
         json.dump(catalog, f, ensure_ascii=False, indent=2)
 
-    print("Готово! Добавлено книг: " + str(added))
+    print("Итог: добавлено книг в каталог: " + str(added))
 
 if __name__ == "__main__":
     main()
