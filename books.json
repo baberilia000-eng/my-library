@@ -1,27 +1,3 @@
 {
-  "books": [
-    {
-      "id": 1796457456291,
-      "title": "Ixuxux",
-      "author": "Ixixjx",
-      "genre": "Фантастика",
-      "subgenres": [
-        "Космическая фантастика",
-        "Альтернативная история",
-        "Хронофантастика"
-      ],
-      "cover": "",
-      "description": "Xixuuxuxxu",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796457456291.txt",
-      "chapters": [
-        "Глава 1",
-        "Глава 2",
-        "Глава 3",
-        "Глава 4",
-        "Глава 5",
-        "Глава 6"
-      ],
-      "placement": "filter"
-    }
-  ]
+  "books": []
 }
