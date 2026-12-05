@@ -55,6 +55,29 @@
       border: 1px solid #3b82f6;
       color: #60a5fa;
     }
+    .place-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 6px 0 14px;
+    }
+    .place-opt {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: center;
+      transition: 0.2s;
+    }
+    .place-opt.active {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: #3b82f6;
+      color: #f8fafc;
+    }
   </style>
 </head>
 <body>
@@ -82,6 +105,13 @@
         <label>Поджанры (выбери до 3 штук):</label>
         <div class="subgenres-grid" id="subgenresList"></div>
       </div>
+
+      <label>Куда опубликовать *</label>
+      <div class="place-switch">
+        <button type="button" class="place-opt active" id="placeHomeBtn" onclick="setPlacement('home')">🏠 На главную</button>
+        <button type="button" class="place-opt" id="placeFilterBtn" onclick="setPlacement('filter')">⚙️ Только в фильтр</button>
+      </div>
+
       <label>Обложка (сожмётся автоматически до ~50 КБ)</label>
       <input type="file" id="bCover" accept="image/*">
       <label>Краткое описание</label>
