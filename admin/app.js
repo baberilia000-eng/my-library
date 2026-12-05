@@ -2,114 +2,153 @@ let selectedSubgenres = [];
 let booksData = [];
 let fileSha = '';
 let loadedFileText = '';
+let chaptersList = [{ title: 'Глава 1', content: '', collapsed: false }];
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const $ = id => document.getElementById(id);
 
 function initGenresSelect() {
-  const select = document.getElementById('bGenre');
-  select.innerHTML = '<option value="">— Выбери основной жанр —</option>';
-  Object.keys(GENRES_MAP).forEach(genre => {
-    const opt = document.createElement('option');
-    opt.value = genre;
-    opt.textContent = genre;
-    select.appendChild(opt);
-  });
+  const s = $('bGenre');
+  s.innerHTML = '<option value="">— Выбери основной жанр —</option>';
+  Object.keys(GENRES_MAP).forEach(g => s.add(new Option(g, g)));
 }
 
 function renderSubgenres() {
-  const genre = document.getElementById('bGenre').value;
-  const wrap = document.getElementById('subgenresWrap');
-  const list = document.getElementById('subgenresList');
+  const genre = $('bGenre').value;
   selectedSubgenres = [];
-  list.innerHTML = '';
+  $('subgenresList').innerHTML = '';
+  $('subgenresWrap').classList.toggle('hidden', !genre || !GENRES_MAP[genre]);
+  if (!genre || !GENRES_MAP[genre]) return;
 
-  if (!genre || !GENRES_MAP[genre]) {
-    wrap.classList.add('hidden');
-    return;
-  }
-
-  wrap.classList.remove('hidden');
   GENRES_MAP[genre].forEach(sub => {
     const chip = document.createElement('div');
     chip.className = 'sub-chip';
     chip.textContent = sub;
-    chip.onclick = () => toggleSubgenre(sub, chip);
-    list.appendChild(chip);
+    chip.onclick = () => {
+      const i = selectedSubgenres.indexOf(sub);
+      if (i !== -1) { selectedSubgenres.splice(i, 1); chip.classList.remove('active'); }
+      else if (selectedSubgenres.length < 3) { selectedSubgenres.push(sub); chip.classList.add('active'); }
+      else alert('Максимум 3 поджанра!');
+    };
+    $('subgenresList').appendChild(chip);
   });
 }
 
-function toggleSubgenre(sub, chipEl) {
-  const idx = selectedSubgenres.indexOf(sub);
-  if (idx !== -1) {
-    selectedSubgenres.splice(idx, 1);
-    chipEl.classList.remove('active');
-  } else {
-    if (selectedSubgenres.length >= 3) return alert('Можно выбрать максимум 3 поджанра!');
-    selectedSubgenres.push(sub);
-    chipEl.classList.add('active');
-  }
+function syncChapters() {
+  document.querySelectorAll('.ch-card').forEach((card, i) => {
+    if (!chaptersList[i]) return;
+    chaptersList[i].title = card.querySelector('.ch-title-input').value;
+    const area = card.querySelector('.ch-content-input');
+    if (area) chaptersList[i].content = area.value;
+  });
+}
+
+function renderChaptersEditor() {
+  const box = $('chaptersEditor');
+  box.innerHTML = '';
+  chaptersList.forEach((ch, i) => {
+    const card = document.createElement('div');
+    card.className = 'ch-card';
+    card.innerHTML = `
+      <div class="ch-head">
+        <span class="ch-num">#${i + 1} (${(ch.content || '').length} симв.)</span>
+        <div class="ch-actions">
+          ${i > 0 ? `<button type="button" class="ch-mini-btn" onclick="moveCh(${i},-1)">↑</button>` : ''}
+          ${i < chaptersList.length - 1 ? `<button type="button" class="ch-mini-btn" onclick="moveCh(${i},1)">↓</button>` : ''}
+          <button type="button" class="ch-mini-btn" onclick="toggleCh(${i})">${ch.collapsed ? 'Развернуть' : 'Свернуть'}</button>
+          ${chaptersList.length > 1 ? `<button type="button" class="ch-mini-btn del" onclick="delCh(${i})">✕</button>` : ''}
+        </div>
+      </div>
+      <input type="text" class="ch-title-input" placeholder="Название главы ${i + 1}">
+      ${ch.collapsed ? '' : '<textarea class="ch-content-input" style="min-height:140px;" placeholder="Текст главы..."></textarea>'}
+    `;
+    card.querySelector('.ch-title-input').value = ch.title;
+    const area = card.querySelector('.ch-content-input');
+    if (area) {
+      area.value = ch.content;
+      area.oninput = () => { card.querySelector('.ch-num').textContent = `#${i + 1} (${area.value.length} симв.)`; };
+    }
+    box.appendChild(card);
+  });
+}
+
+function addChapterBlock() {
+  syncChapters();
+  chaptersList.forEach(c => c.collapsed = true);
+  chaptersList.push({ title: `Глава ${chaptersList.length + 1}`, content: '', collapsed: false });
+  renderChaptersEditor();
+}
+
+const toggleCh = i => { syncChapters(); chaptersList[i].collapsed = !chaptersList[i].collapsed; renderChaptersEditor(); };
+const delCh = i => { syncChapters(); chaptersList.splice(i, 1); renderChaptersEditor(); };
+const moveCh = (i, d) => {
+  syncChapters();
+  [chaptersList[i], chaptersList[i + d]] = [chaptersList[i + d], chaptersList[i]];
+  renderChaptersEditor();
+};
+
+function splitImportedIntoChapters() {
+  if (!loadedFileText) return;
+  const re = /^(глава|часть|пролог|эпилог|акт|книга|том|chapter|part)\b.*$|^\*\s*\*\s*\*$/i;
+  const res = [];
+  let title = 'Начало', buf = [];
+
+  loadedFileText.split(/\r?\n/).forEach(line => {
+    const t = line.trim();
+    if (t && t.length <= 90 && re.test(t)) {
+      if (buf.join('\n').trim()) res.push({ title, content: buf.join('\n').trim(), collapsed: true });
+      title = t === '***' ? `Глава ${res.length + 1}` : t;
+      buf = [];
+    } else buf.push(line);
+  });
+  if (buf.join('\n').trim()) res.push({ title, content: buf.join('\n').trim(), collapsed: true });
+
+  if (res.length > 1) {
+    res[0].collapsed = false;
+    chaptersList = res;
+    renderChaptersEditor();
+    alert(`Разбито на глав: ${res.length}`);
+  } else alert('Заголовки глав не найдены.');
 }
 
 function saveToken() {
-  const val = document.getElementById('tokenInput').value.trim();
+  const val = $('tokenInput').value.trim();
   if (!val) return alert('Вставь токен!');
   localStorage.setItem('gh_token', val);
   init();
 }
 
-function logout() {
-  localStorage.removeItem('gh_token');
-  location.reload();
-}
+function logout() { localStorage.removeItem('gh_token'); location.reload(); }
 
 async function init() {
   initGenresSelect();
+  renderChaptersEditor();
   if (!getToken()) return;
-  document.getElementById('authBox').classList.add('hidden');
-  document.getElementById('adminBox').classList.remove('hidden');
+  $('authBox').classList.add('hidden');
+  $('adminBox').classList.remove('hidden');
   try {
     const data = await fetchBooksCatalog();
     booksData = data.books;
     fileSha = data.sha;
     renderList();
   } catch (e) {
-    document.getElementById('booksList').innerHTML = `<span style="color:#ef4444;">Ошибка: ${e.message}</span>`;
+    $('booksList').innerHTML = `<span style="color:#ef4444;">Ошибка: ${e.message}</span>`;
   }
 }
 
 function renderList() {
-  const box = document.getElementById('booksList');
-  box.innerHTML = '';
-  if (!booksData.length) {
-    box.textContent = 'Книг пока нет';
-    return;
-  }
+  const box = $('booksList');
+  box.innerHTML = booksData.length ? '' : 'Книг пока нет';
   booksData.forEach((b, i) => {
     const item = document.createElement('div');
     item.className = 'book-item';
-
-    const info = document.createElement('div');
-    const titleEl = document.createElement('b');
-    titleEl.textContent = b.title;
-
-    const subEl = document.createElement('small');
-    subEl.style.color = '#9ca3af';
-    const subsText = (b.subgenres && b.subgenres.length) ? ` (${b.subgenres.join(', ')})` : '';
-    subEl.textContent = `${b.author} • ${b.genre}${subsText}`;
-
-    info.appendChild(titleEl);
-    info.appendChild(document.createElement('br'));
-    info.appendChild(subEl);
-
-    const delBtn = document.createElement('button');
-    delBtn.className = 'btn btn-red';
-    delBtn.textContent = 'Удалить';
-    delBtn.onclick = () => deleteBook(i);
-
-    item.appendChild(info);
-    item.appendChild(delBtn);
+    const ch = b.chapters?.length ? ` • Глав: ${b.chapters.length}` : '';
+    item.innerHTML = `<div><b>${b.title}</b><br><small style="color:#9ca3af">${b.author} • ${b.genre}${ch}</small></div>`;
+    const del = document.createElement('button');
+    del.className = 'btn btn-red';
+    del.textContent = 'Удалить';
+    del.onclick = () => deleteBook(i);
+    item.appendChild(del);
     box.appendChild(item);
   });
 }
@@ -120,115 +159,87 @@ async function handleBookFile(input) {
   try {
     const { text, suggestedTitle, suggestedAuthor, suggestedDesc } = await parseBookFile(file);
     loadedFileText = text;
-    document.getElementById('bContent').value = '';
-    document.getElementById('manualTextWrap').classList.add('hidden');
-    document.getElementById('fileLoadedInfo').textContent = `📄 Загружено символов: ${text.length.toLocaleString('ru-RU')}`;
-    document.getElementById('fileLoadedBadge').classList.remove('hidden');
-
-    if (!document.getElementById('bTitle').value && suggestedTitle) {
-      document.getElementById('bTitle').value = suggestedTitle;
+    $('fileLoadedInfo').textContent = `📄 ${text.length.toLocaleString('ru-RU')} симв.`;
+    $('fileLoadedBadge').classList.remove('hidden');
+    if (!$('bTitle').value && suggestedTitle) $('bTitle').value = suggestedTitle;
+    if (!$('bAuthor').value && suggestedAuthor) $('bAuthor').value = suggestedAuthor;
+    if (!$('bDesc').value && suggestedDesc) $('bDesc').value = suggestedDesc;
+    syncChapters();
+    if (chaptersList.length === 1 && !chaptersList[0].content.trim()) {
+      chaptersList[0].content = text;
+      renderChaptersEditor();
     }
-    if (!document.getElementById('bAuthor').value && suggestedAuthor) {
-      document.getElementById('bAuthor').value = suggestedAuthor;
-    }
-    if (!document.getElementById('bDesc').value && suggestedDesc) {
-      document.getElementById('bDesc').value = suggestedDesc;
-    }
-  } catch (e) {
-    alert(e.message);
-  }
+  } catch (e) { alert(e.message); }
 }
 
 function clearLoadedFile() {
   loadedFileText = '';
-  document.getElementById('bFile').value = '';
-  document.getElementById('fileLoadedBadge').classList.add('hidden');
-  document.getElementById('manualTextWrap').classList.remove('hidden');
+  $('bFile').value = '';
+  $('fileLoadedBadge').classList.add('hidden');
 }
 
 async function addBook() {
-  const title = document.getElementById('bTitle').value.trim();
-  const author = document.getElementById('bAuthor').value.trim();
-  const genre = document.getElementById('bGenre').value;
-  const description = document.getElementById('bDesc').value.trim();
-  const content = loadedFileText || document.getElementById('bContent').value.trim();
-  const coverFile = document.getElementById('bCover').files[0];
+  syncChapters();
+  const title = $('bTitle').value.trim();
+  const author = $('bAuthor').value.trim();
+  const genre = $('bGenre').value;
+  const description = $('bDesc').value.trim();
+  const coverFile = $('bCover').files[0];
 
-  if (!title || !author || !genre || !content) {
-    return alert('Заполни название, автора, основной жанр и текст книги!');
-  }
+  const valid = chaptersList
+    .map((c, i) => ({ title: c.title.trim() || `Глава ${i + 1}`, content: c.content.trim() }))
+    .filter(c => c.content);
 
-  const btn = document.getElementById('pubBtn');
-  const status = document.getElementById('statusMsg');
+  if (!title || !author || !genre || !valid.length) return alert('Заполни название, автора, жанр и хотя бы одну главу!');
+
+  const btn = $('pubBtn'), status = $('statusMsg');
   btn.disabled = true;
-
   try {
     const id = Date.now();
+    const payload = JSON.stringify({ format: 'libhub-chapters-v1', chapters: valid });
+    status.textContent = '1/3 Загружаем главы...';
+    const textUrl = await uploadToStorage(`texts/${id}.txt`, b64Encode(payload), `Chapters ${id}`);
 
-    // 1. Сначала загружаем текст книги
-    status.textContent = '1/3 Загружаем текст книги...';
-    const textUrl = await uploadToStorage(`texts/${id}.txt`, b64Encode(content), `Text ${id}`);
-
-    // 2. Затем по очереди загружаем обложку (если выбрана)
     let cover = '';
     if (coverFile) {
       await sleep(400);
-      status.textContent = '2/3 Сжимаем и загружаем обложку...';
-      const compressed = await compressCover(coverFile);
-      cover = await uploadToStorage(`covers/${id}.jpg`, compressed, `Cover ${id}`);
+      status.textContent = '2/3 Загружаем обложку...';
+      cover = await uploadToStorage(`covers/${id}.jpg`, await compressCover(coverFile), `Cover ${id}`);
     }
 
-    // 3. Обновляем каталог books.json
     await sleep(400);
     status.textContent = '3/3 Обновляем каталог...';
-    const latestCatalog = await fetchBooksCatalog();
-    booksData = latestCatalog.books;
-    fileSha = latestCatalog.sha;
+    const latest = await fetchBooksCatalog();
+    booksData = latest.books;
+    booksData.unshift({ id, title, author, genre, subgenres: [...selectedSubgenres], cover, description, textUrl, chapters: valid.map(c => c.title) });
+    fileSha = await saveBooksCatalog(booksData, latest.sha, `Добавлена книга: ${title}`);
 
-    booksData.unshift({ id, title, author, genre, subgenres: [...selectedSubgenres], cover, description, textUrl });
-    fileSha = await saveBooksCatalog(booksData, fileSha, `Добавлена книга: ${title}`);
-
-    ['bTitle', 'bAuthor', 'bGenre', 'bDesc', 'bContent', 'bCover', 'bFile'].forEach(el => document.getElementById(el).value = '');
+    ['bTitle', 'bAuthor', 'bGenre', 'bDesc', 'bCover', 'bFile'].forEach(el => $(el).value = '');
     clearLoadedFile();
     renderSubgenres();
+    chaptersList = [{ title: 'Глава 1', content: '', collapsed: false }];
+    renderChaptersEditor();
     renderList();
-    status.textContent = '✅ Готово! Книга опубликована.';
+    status.textContent = `✅ Готово! Глав: ${valid.length}`;
   } catch (e) {
     status.innerHTML = `<span style="color:#ef4444;">❌ ${e.message}</span>`;
-  } finally {
-    btn.disabled = false;
-  }
+  } finally { btn.disabled = false; }
 }
 
 async function deleteBook(index) {
   const book = booksData[index];
-  if (!confirm(`Удалить книгу «${book.title}»?`)) return;
-  const status = document.getElementById('statusMsg');
-  status.textContent = 'Удаляем книгу и файлы...';
+  if (!confirm(`Удалить «${book.title}»?`)) return;
+  const status = $('statusMsg');
+  status.textContent = 'Удаляем...';
   try {
-    // Удаляем файлы строго по очереди
-    if (book.cover) {
-      await deleteFromStorage(book.cover);
-      await sleep(400);
-    }
-    if (book.textUrl) {
-      await deleteFromStorage(book.textUrl);
-      await sleep(400);
-    }
-
-    const latestCatalog = await fetchBooksCatalog();
-    booksData = latestCatalog.books;
-    fileSha = latestCatalog.sha;
-
-    const realIdx = booksData.findIndex(b => String(b.id) === String(book.id));
-    if (realIdx !== -1) booksData.splice(realIdx, 1);
-
-    fileSha = await saveBooksCatalog(booksData, fileSha, `Удалена книга: ${book.title}`);
+    if (book.cover) { await deleteFromStorage(book.cover); await sleep(400); }
+    if (book.textUrl) { await deleteFromStorage(book.textUrl); await sleep(400); }
+    const latest = await fetchBooksCatalog();
+    booksData = latest.books.filter(b => String(b.id) !== String(book.id));
+    fileSha = await saveBooksCatalog(booksData, latest.sha, `Удалена книга: ${book.title}`);
     renderList();
-    status.textContent = '🗑 Книга удалена';
-  } catch (e) {
-    status.innerHTML = `<span style="color:#ef4444;">❌ ${e.message}</span>`;
-  }
+    status.textContent = '🗑 Удалено';
+  } catch (e) { status.innerHTML = `<span style="color:#ef4444;">❌ ${e.message}</span>`; }
 }
 
 init();
