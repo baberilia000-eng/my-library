@@ -1,25 +1,6 @@
 {
   "books": [
     {
-      "id": 1796469918893,
-      "title": "Московия в представлении иностранцев XVI-XVII в.",
-      "author": "P. N. (Pavel Natanovich) Apostol",
-      "genre": "Классика",
-      "subgenres": [
-        "Русская классика"
-      ],
-      "cover": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/covers/1796469918893.jpg",
-      "description": "Produced by David Starner, cinnabar and the Online  Distributed Proofreaders Europe at http://dp.rastko.net            Г.К. ЛУКОМСКІЙ    МОСКОВІЯ ВЪ ПРЕДСТАВЛЕНІИ ИНОСТРАНЦЕВЪ ХVI-ХVII в.    ОЧЕРКИ П.Н. АПОСТОЛА    [Illustration]      Худож...",
-      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796469918893.txt",
-      "chapters": [
-        "Глава 1",
-        "Глава 2",
-        "Глава 3",
-        "Глава 4"
-      ],
-      "placement": "home"
-    },
-    {
       "id": 1796469916753,
       "title": "Красавице, которая нюхала табак",
       "author": "Aleksandr Sergeevich Pushkin",
