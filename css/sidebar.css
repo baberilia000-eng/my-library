@@ -110,6 +110,23 @@
   color: var(--accent-light);
 }
 
+/* SVG-иконки внутри меню и кнопок */
+.nav-svg {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: color 0.15s;
+}
+
+.nav-item:hover .nav-svg,
+.nav-item.active .nav-svg {
+  color: var(--accent-light);
+}
+
+.feedback-mail-btn .nav-svg,
+.feedback-copy-btn .nav-svg {
+  color: currentColor;
+}
+
 /* Блок обратной связи */
 .sidebar-feedback {
   padding: 12px;
@@ -151,6 +168,10 @@
 }
 
 .feedback-copy-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   padding: 8px 12px;
   border-radius: 8px;
