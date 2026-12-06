@@ -17,8 +17,6 @@
 
 html {
   color-scheme: dark;
-  scrollbar-width: thin;
-  scrollbar-color: #334155 #0f172a;
 }
 
 html,
@@ -182,26 +180,22 @@ header {
 }
 
 /* Тёмно-синий скроллбар страницы */
-html::-webkit-scrollbar,
-body::-webkit-scrollbar {
+::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-html::-webkit-scrollbar-track,
-body::-webkit-scrollbar-track {
+::-webkit-scrollbar-track {
   background: #0f172a;
 }
 
-html::-webkit-scrollbar-thumb,
-body::-webkit-scrollbar-thumb {
+::-webkit-scrollbar-thumb {
   background: #334155;
   border-radius: 99px;
   border: 2px solid #0f172a;
 }
 
-html::-webkit-scrollbar-thumb:hover,
-body::-webkit-scrollbar-thumb:hover {
+::-webkit-scrollbar-thumb:hover {
   background: #3b82f6;
 }
 
