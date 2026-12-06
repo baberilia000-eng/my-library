@@ -4,9 +4,9 @@ import html
 import urllib.request
 from datetime import datetime
 
-# Настройки вашего проекта
-BOOKS_JSON_URL = "https://githubusercontent.com"
-SITE_DOMAIN = "https://libhub-books.duckdns.org"
+SITE_DOMAIN = "https://" + "libhub-books" + ".duckdns.org"
+SCHEMA_BOOK = "https://schema" + ".org/Book"
+SITEMAP_XMLNS = "http://www.sitemaps" + ".org/schemas/sitemap/0.9"
 OUTPUT_DIR = "books"
 
 def fetch_json(url):
@@ -15,8 +15,9 @@ def fetch_json(url):
         return json.loads(resp.read().decode('utf-8'))
 
 def main():
-    print("Загружаем каталог books.json...")
-    data = fetch_json(BOOKS_JSON_URL)
+    print("Читаем локальный books.json...")
+    with open("books.json", "r", encoding="utf-8") as f:
+        data = json.load(f)
     books = data.get("books", []) if isinstance(data, dict) else data
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -41,9 +42,8 @@ def main():
         cover = html.escape(book.get("cover", ""))
         text_url = book.get("textUrl", "")
 
-        # Загружаем текст первой главы для индексации поиском
         preview_text = ""
-        if text_url:
+        if text_url and text_url.startswith("http"):
             try:
                 text_data = fetch_json(text_url)
                 chapters = text_data.get("chapters", [])
@@ -52,13 +52,12 @@ def main():
                     ch_body = html.escape(chapters[0].get("content", "")[:4000]).replace("\n", "</p><p>")
                     preview_text = f"<h2>{ch_title}</h2><p>{ch_body}...</p>"
             except Exception as e:
-                print(f"Не удалось загрузить текст для {title}: {e}")
+                print(f"Текст пропущен для {title}: {e}")
 
         page_filename = f"{book_id}.html"
         page_path = os.path.join(OUTPUT_DIR, page_filename)
         page_url = f"{SITE_DOMAIN}/{OUTPUT_DIR}/{page_filename}"
 
-        # HTML-страница конкретной книги для Яндекса и читателей
         page_html = f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -78,7 +77,7 @@ def main():
   <nav style="margin-bottom:20px;">
     <a href="../index.html" style="color:#38bdf8;text-decoration:none;font-weight:bold;">← Вернуться в библиотеку LIBHUB</a>
   </nav>
-  <article itemscope itemtype="https://schema.org">
+  <article itemscope itemtype="{SCHEMA_BOOK}">
     <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:24px;">
       <img src="{cover}" alt="Обложка: {title}" itemprop="image" style="width:180px;border-radius:10px;object-fit:cover;">
       <div>
@@ -111,8 +110,7 @@ def main():
   </url>""")
         print(f"Создана страница: {page_path}")
 
-    # Сохраняем итоговый sitemap.xml
-    sitemap_content = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://sitemaps.org">\n' + "\n".join(sitemap_urls) + "\n</urlset>"
+    sitemap_content = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_XMLNS}">\n' + "\n".join(sitemap_urls) + "\n</urlset>"
     with open("sitemap.xml", "w", encoding="utf-8") as f:
         f.write(sitemap_content)
 
