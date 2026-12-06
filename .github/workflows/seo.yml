@@ -1,0 +1,22 @@
+name: Build SEO
+
+on:
+  push:
+    paths:
+      - 'books.json'
+  workflow_dispatch:
+
+jobs:
+  build-seo:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python generate_seo.py
+      - run: |
+          git config user.name "bot"
+          git config user.email "bot@github.com"
+          git add books/ sitemap.xml
+          git commit -m "Update SEO" || exit 0
+          git push
