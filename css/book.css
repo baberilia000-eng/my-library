@@ -1,0 +1,378 @@
+/* ============================================================
+   LIBHUB — страница книги (полная восстановленная версия)
+   ============================================================ */
+
+/* --- Ссылка «назад» --- */
+.bp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0 10px;
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px 8px 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: color .2s, background .2s, border-color .2s, transform .2s;
+}
+.bp-back::before {
+  content: "←";
+  font-weight: 800;
+  font-size: 15px;
+}
+.bp-back:hover {
+  color: var(--accent-light);
+  background: rgba(59, 130, 246, .08);
+  border-color: rgba(59, 130, 246, .3);
+  transform: translateX(-4px);
+}
+
+/* --- Главная панель книги --- */
+.bp-layout {
+  position: relative;
+  display: flex;
+  align-items: flex-start; /* фиксирует обложку наверху на ПК */
+  gap: 28px;
+  margin-top: 14px;
+  padding: 28px;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(130% 150% at 100% 0%, rgba(59, 130, 246, .12), transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, rgba(96, 165, 250, .05), transparent 60%),
+    linear-gradient(160deg, var(--surface) 0%, #10141d 100%);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+  overflow: hidden;
+  animation: bpRise .55s ease both;
+}
+.bp-layout::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 8%; right: 8%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(96, 165, 250, .55), transparent);
+}
+
+/* --- Обложка --- */
+.bp-cover {
+  flex-shrink: 0;
+  width: 170px;
+  min-height: 235px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 18%, #243352, #0d1526 78%);
+  border: 1px solid rgba(96, 165, 250, .28);
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, .55),
+    0 0 30px rgba(59, 130, 246, .18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0;
+  font-weight: 800;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #dbe4f3;
+  transition: transform .35s ease, box-shadow .35s ease;
+}
+.bp-cover:hover {
+  transform: translateY(-5px) scale(1.02);
+  box-shadow:
+    0 22px 46px rgba(0, 0, 0, .6),
+    0 0 44px rgba(59, 130, 246, .32);
+}
+.bp-cover img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* --- Информация справа --- */
+.bp-info {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.bp-title {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -.5px;
+  margin-bottom: 6px;
+  background: linear-gradient(95deg, #f8fafc 40%, #93c5fd 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.bp-author {
+  color: var(--muted);
+  font-size: 15px;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+
+/* --- Ряд мета-тегов (жанр + возраст 12+/18+) --- */
+.bp-meta-row,
+.bp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.bp-genre {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: #dbeafe;
+  background: linear-gradient(120deg, #2563eb, #3b82f6);
+  padding: 7px 16px;
+  border-radius: 50px;
+  box-shadow: 0 4px 16px rgba(59, 130, 246, .35);
+}
+
+.bp-age {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+  background: rgba(255, 255, 255, .1);
+  border: 1px solid rgba(255, 255, 255, .16);
+  padding: 6px 13px;
+  border-radius: 50px;
+}
+.bp-age.age-18 {
+  background: #ef4444;
+  border-color: #f87171;
+  color: #fff;
+}
+
+/* --- Чипы поджанров --- */
+.bp-subs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.bp-subs span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b6c2d6;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .1);
+  padding: 6px 14px;
+  border-radius: 50px;
+  transition: background .2s, border-color .2s, color .2s, transform .2s;
+  cursor: default;
+}
+.bp-subs span:hover {
+  background: rgba(59, 130, 246, .15);
+  border-color: rgba(96, 165, 250, .45);
+  color: #dbeafe;
+  transform: translateY(-2px);
+}
+
+/* --- Описание --- */
+.bp-desc {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--muted);
+  white-space: pre-line;
+  margin-bottom: 22px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .03);
+  border-left: 3px solid var(--accent);
+  width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.bp-desc-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.bp-desc.expanded .bp-desc-text {
+  -webkit-line-clamp: unset;
+  display: block;
+}
+
+.bp-desc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #60a5fa;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.bp-desc-toggle:hover {
+  color: #93c5fd;
+  text-decoration: underline;
+}
+
+/* --- Кнопки действий --- */
+.bp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.bp-read-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #2563eb, #3b82f6 55%, #60a5fa);
+  background-size: 200% 100%;
+  color: #fff;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 15px;
+  padding: 14px 32px;
+  border-radius: 14px;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(59, 130, 246, .35);
+  transition: transform .2s ease, box-shadow .25s ease;
+}
+.bp-read-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(59, 130, 246, .5);
+}
+
+.bp-fav-btn,
+.bp-lib-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 14.5px;
+  padding: 14px 24px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.bp-fav-btn:hover,
+.bp-lib-btn:hover {
+  background: rgba(255, 255, 255, .1);
+  border-color: rgba(96, 165, 250, .4);
+}
+
+/* --- Оглавление --- */
+.bp-toc {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+}
+.bp-toc-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bp-toc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bp-toc-item {
+  display: block;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .07);
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background .2s, border-color .2s, color .2s;
+}
+.bp-toc-item:hover {
+  background: rgba(59, 130, 246, .12);
+  border-color: rgba(96, 165, 250, .35);
+  color: #fff;
+}
+
+/* --- Пустое состояние и анимация --- */
+.bp-empty {
+  color: var(--muted);
+  padding: 40px 0;
+  text-align: center;
+  font-size: 15px;
+}
+
+@keyframes bpRise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* --- Мобильная версия --- */
+@media (max-width: 640px) {
+  .bp-layout {
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 22px 16px;
+    text-align: center;
+  }
+  .bp-cover {
+    width: 165px;
+  }
+  .bp-title {
+    font-size: 24px;
+  }
+  .bp-meta-row,
+  .bp-badges,
+  .bp-subs {
+    justify-content: center;
+  }
+  .bp-desc {
+    text-align: left;
+  }
+  .bp-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+  .bp-read-btn,
+  .bp-fav-btn,
+  .bp-lib-btn {
+    width: 100%;
+  }
+  .bp-toc {
+    text-align: left;
+  }
+}
+
