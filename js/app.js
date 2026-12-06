@@ -164,7 +164,7 @@ function renderBooks() {
   }
 
   if (filterState.onlyLibrary) {
-    document.getElementById('booksCount').textContent = `📚 Моя библиотека: ${filtered.length}`;
+    document.getElementById('booksCount').textContent = `Моя библиотека: ${filtered.length}`;
   } else {
     document.getElementById('booksCount').textContent = isSearchingOrFiltering
       ? `Найдено книг: ${filtered.length}`
@@ -196,7 +196,7 @@ function renderBooks() {
 
     if (book.cover) {
       const img = document.createElement('img');
-      img.src = toFastCdnUrl(book.cover);
+      img.src = typeof toFastCdnUrl === 'function' ? toFastCdnUrl(book.cover) : book.cover;
       img.alt = book.title;
       img.loading = 'lazy';
       img.onerror = () => {
@@ -242,9 +242,9 @@ function renderBooks() {
     card.append(coverWrap, body);
     fragment.appendChild(card);
   });
+
   grid.appendChild(fragment);
 }
 
 document.getElementById('searchInput').addEventListener('input', renderBooks);
-
 loadBooks();
