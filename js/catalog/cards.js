@@ -62,11 +62,52 @@ function createBookCard(book) {
   return card;
 }
 
+function createGenreSection(title, books, genreFilterValue) {
+  const section = document.createElement('section');
+  section.className = 'genre-section';
+
+  const head = document.createElement('div');
+  head.className = 'genre-section-head';
+
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'genre-section-title-wrap';
+
+  const h2 = document.createElement('h2');
+  h2.className = 'genre-section-title';
+  h2.textContent = title;
+
+  const countSpan = document.createElement('span');
+  countSpan.className = 'genre-section-count';
+  countSpan.textContent = books.length;
+
+  titleWrap.append(h2, countSpan);
+  head.appendChild(titleWrap);
+
+  if (genreFilterValue) {
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'genre-show-all';
+    moreBtn.textContent = 'Показать все ›';
+    moreBtn.onclick = () => {
+      filterState.genre = genreFilterValue;
+      updateFilterBadge();
+      renderBooks();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    head.appendChild(moreBtn);
+  }
+
+  const track = document.createElement('div');
+  track.className = 'genre-track';
+  books.forEach(b => track.appendChild(createBookCard(b)));
+
+  section.append(head, wrapWithCarousel(track));
+  return section;
+}
+
 function renderBooks() {
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
   const grid = document.getElementById('booksGrid');
-  const prevBtn = document.getElementById('carouselPrevBtn');
-  const nextBtn = document.getElementById('carouselNextBtn');
   grid.innerHTML = '';
 
   const myLibIds = typeof getMyLibraryIds === 'function' ? getMyLibraryIds() : [];
@@ -103,13 +144,6 @@ function renderBooks() {
     filtered = [...filtered].sort((a, b) => a.title.localeCompare(b.title, 'ru'));
   }
 
-  const useCarousel = !isSearchingOrFiltering && filtered.length > 0;
-  grid.classList.toggle('carousel-mode', useCarousel);
-  if (prevBtn && nextBtn) {
-    prevBtn.classList.toggle('hidden', !useCarousel);
-    nextBtn.classList.toggle('hidden', !useCarousel);
-  }
-
   if (filterState.onlyLibrary) {
     document.getElementById('booksCount').textContent = `Моя библиотека: ${filtered.length}`;
   } else {
@@ -119,12 +153,39 @@ function renderBooks() {
   }
 
   if (!filtered.length) {
+    grid.classList.remove('sections-mode');
     grid.innerHTML = filterState.onlyLibrary
       ? '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">В твоей библиотеке пока пусто. Открой любую книгу и нажми «Добавить в библиотеку».</p>'
       : '<p style="color:#94a3b8;grid-column:1/-1;padding:20px 0;">По выбранным параметрам книг не найдено.</p>';
     return;
   }
 
+  // На главной странице строим карусели по жанрам
+  if (!isSearchingOrFiltering) {
+    grid.classList.add('sections-mode');
+    const fragment = document.createDocumentFragment();
+
+    // 1. Общая лента «Новинки» сверху
+    fragment.appendChild(createGenreSection('Новинки', filtered.slice(0, 12), null));
+
+    // 2. Группировка по жанрам
+    const byGenre = new Map();
+    filtered.forEach(book => {
+      const g = book.genre || 'Другое';
+      if (!byGenre.has(g)) byGenre.set(g, []);
+      byGenre.get(g).push(book);
+    });
+
+    byGenre.forEach((books, genreName) => {
+      fragment.appendChild(createGenreSection(genreName, books, genreName));
+    });
+
+    grid.appendChild(fragment);
+    return;
+  }
+
+  // При поиске или фильтрации — обычная сетка
+  grid.classList.remove('sections-mode');
   const fragment = document.createDocumentFragment();
   filtered.forEach(book => fragment.appendChild(createBookCard(book)));
   grid.appendChild(fragment);
