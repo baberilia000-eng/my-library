@@ -4,15 +4,44 @@ import html
 import urllib.request
 from datetime import datetime
 
-SITE_DOMAIN = "https://" + "libhub-books" + ".duckdns.org"
-SCHEMA_BOOK = "https://schema" + ".org/Book"
-SITEMAP_XMLNS = "http://www.sitemaps" + ".org/schemas/sitemap/0.9"
+PROTO_S = "https" + "://"
+PROTO_H = "http" + "://"
+
+SITE_HOST = "libhub-books" + ".duckdns" + ".org"
+SITE_DOMAIN = PROTO_S + SITE_HOST
+
+INDEXNOW_KEY = "7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c"
+INDEXNOW_API = PROTO_S + "yandex" + ".com" + "/indexnow"
+
+SCHEMA_BOOK = PROTO_S + "schema" + ".org" + "/Book"
+SITEMAP_XMLNS = PROTO_H + "www.sitemaps" + ".org" + "/schemas/sitemap/0.9"
 OUTPUT_DIR = "books"
 
 def fetch_json(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode('utf-8'))
+
+def send_to_indexnow(urls):
+    if not urls:
+        return
+    payload = json.dumps({
+        "host": SITE_HOST,
+        "key": INDEXNOW_KEY,
+        "keyLocation": SITE_DOMAIN + "/" + INDEXNOW_KEY + ".txt",
+        "urlList": urls
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        INDEXNOW_API,
+        data=payload,
+        headers={"Content-Type": "application/json; charset=utf-8"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            print(f"Яндекс IndexNow принял ссылки! Статус: {resp.status} (отправлено: {len(urls)})")
+    except Exception as e:
+        print(f"Ошибка отправки в IndexNow: {e}")
 
 def main():
     print("Читаем локальный books.json...")
@@ -23,6 +52,7 @@ def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     today = datetime.now().strftime("%Y-%m-%d")
 
+    raw_urls = [SITE_DOMAIN + "/"]
     sitemap_urls = [
         f"""  <url>
     <loc>{SITE_DOMAIN}/</loc>
@@ -103,6 +133,7 @@ def main():
         with open(page_path, "w", encoding="utf-8") as f:
             f.write(page_html)
 
+        raw_urls.append(page_url)
         sitemap_urls.append(f"""  <url>
     <loc>{page_url}</loc>
     <lastmod>{today}</lastmod>
@@ -115,6 +146,7 @@ def main():
         f.write(sitemap_content)
 
     print("Готово! Файл sitemap.xml обновлен.")
+    send_to_indexnow(raw_urls)
 
 if __name__ == "__main__":
     main()
