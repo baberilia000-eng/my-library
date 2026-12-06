@@ -59,7 +59,7 @@ async function startReaderSession(book, startChapterIdx) {
   if (book.content) { currentChapters = parseBookPayload(book.content); textCache[book.id] = currentChapters; return finishOpen(); }
   if (!book.textUrl) { bodyEl.textContent = 'Текст книги отсутствует.'; return; }
 
-  bodyEl.textContent = '⏳ Загружаем книгу...';
+  bodyEl.textContent = 'Загружаем книгу...';
   document.getElementById('readerChapterTitle').classList.add('hidden');
   document.getElementById('readerChapterNav').classList.add('hidden');
   try {
@@ -71,7 +71,7 @@ async function startReaderSession(book, startChapterIdx) {
     textCache[book.id] = currentChapters;
     finishOpen();
   } catch (err) {
-    bodyEl.textContent = '❌ Ошибка загрузки текста (' + err.message + ').';
+    bodyEl.textContent = 'Ошибка загрузки текста (' + err.message + ').';
   }
 }
 
