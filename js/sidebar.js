@@ -10,7 +10,10 @@ function updateLibraryNavBadge() {
   const btn = document.getElementById('navFavBtn');
   if (!btn) return;
   const count = getMyLibraryIds().length;
-  btn.textContent = count > 0 ? `📚 Моя библиотека (${count})` : '📚 Моя библиотека';
+  const label = btn.querySelector('span');
+  if (label) {
+    label.textContent = count > 0 ? `Моя библиотека (${count})` : 'Моя библиотека';
+  }
 }
 
 function openSidebar() {
@@ -50,9 +53,12 @@ function selectNav(btn, action) {
 function copySupportEmail(email, btnEl) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(email).then(() => {
-      const oldText = btnEl.textContent;
-      btnEl.textContent = '✅ Почта скопирована';
-      setTimeout(() => { btnEl.textContent = oldText; }, 2000);
+      const label = btnEl.querySelector('span');
+      if (label) {
+        const oldText = label.textContent;
+        label.textContent = 'Почта скопирована';
+        setTimeout(() => { label.textContent = oldText; }, 2000);
+      }
     });
   } else {
     prompt('Скопируй почту для связи:', email);
