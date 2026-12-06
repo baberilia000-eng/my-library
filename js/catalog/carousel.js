@@ -23,8 +23,10 @@ function wrapWithCarousel(trackEl) {
 
   wrap.append(prevBtn, nextBtn);
 
+  // Крутим ленту колесом мыши только если зажат Shift
+  // Обычное колесо мыши всегда листает страницу вверх-вниз!
   trackEl.addEventListener('wheel', (e) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    if (e.shiftKey && Math.abs(e.deltaY) > 0) {
       e.preventDefault();
       trackEl.scrollLeft += e.deltaY;
     }
