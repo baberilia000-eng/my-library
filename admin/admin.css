@@ -68,3 +68,19 @@ select:focus {
   justify-content: space-between;
   align-items: center;
 }
+/* Адаптация списка книг в админке под телефон */
+@media (max-width: 600px) {
+  #booksList > div {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  #booksList > div > div:last-child {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+}
