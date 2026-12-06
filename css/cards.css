@@ -288,3 +288,105 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* --- Секции жанров с отдельными каруселями --- */
+.books-grid.sections-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-bottom: 50px;
+}
+
+.genre-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.genre-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.genre-section-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.genre-section-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: 0.2px;
+}
+
+.genre-section-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.genre-show-all {
+  background: transparent;
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  color: var(--accent-light);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 99px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+
+.genre-show-all:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Сама горизонтальная лента внутри жанра */
+.genre-track {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  padding: 4px 2px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(59, 130, 246, 0.45) rgba(30, 41, 59, 0.5);
+}
+
+.genre-track::-webkit-scrollbar {
+  height: 5px;
+}
+
+.genre-track::-webkit-scrollbar-track {
+  background: rgba(30, 41, 59, 0.5);
+  border-radius: 99px;
+}
+
+.genre-track::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.45);
+  border-radius: 99px;
+}
+
+.genre-track .book-card {
+  flex: 0 0 165px;
+  width: 165px;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 640px) {
+  .genre-track {
+    gap: 20px;
+  }
+
+  .genre-track .book-card {
+    flex: 0 0 198px;
+    width: 198px;
+  }
+}
