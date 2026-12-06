@@ -1,0 +1,8 @@
+
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /*.py$
+Disallow: /*.json$
+
+Sitemap: https://libhub-books.duckdns.org/sitemap.xml
