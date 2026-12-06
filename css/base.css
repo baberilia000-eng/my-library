@@ -38,17 +38,40 @@ header {
   margin-bottom: 14px;
 }
 
+/* --- Обновлённый строгий логотип LIBHUB --- */
 .logo {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--accent-light);
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  text-decoration: none;
+  user-select: none;
 }
 
-.logo span {
+.logo-icon {
+  color: var(--accent);
+  filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.4));
+  flex-shrink: 0;
+}
+
+.logo-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
   color: var(--text);
+}
+
+.logo-badge {
+  background: linear-gradient(135deg, #2563eb, var(--accent));
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.35);
 }
 
 .header-search-row {
