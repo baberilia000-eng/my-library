@@ -173,6 +173,11 @@ header {
     align-items: center;
     justify-content: space-between;
   }
+html, body {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: auto !important;
+}
 
   .header-search-row {
     max-width: 440px !important;
