@@ -15,6 +15,12 @@
   padding: 0;
 }
 
+html {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0f172a;
+}
+
 html,
 body:not(.reader-open) {
   height: auto !important;
@@ -176,21 +182,26 @@ header {
 }
 
 /* Тёмно-синий скроллбар страницы */
-::-webkit-scrollbar {
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-::-webkit-scrollbar-track {
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track {
   background: #0f172a;
 }
 
-::-webkit-scrollbar-thumb {
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb {
   background: #334155;
   border-radius: 99px;
+  border: 2px solid #0f172a;
 }
 
-::-webkit-scrollbar-thumb:hover {
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover {
   background: #3b82f6;
 }
 
