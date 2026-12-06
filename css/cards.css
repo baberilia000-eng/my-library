@@ -1,4 +1,9 @@
-/* Сетка книг */
+/* Обёртка для ленты и стрелок пролистывания */
+.carousel-wrap {
+  position: relative;
+}
+
+/* Обычная сетка (для поиска, фильтров и «Моей библиотеки») */
 .books-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -10,6 +15,102 @@
   .books-grid {
     grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
     gap: 20px;
+  }
+}
+
+/* --- Режим горизонтальной карусели (на главной) --- */
+.books-grid.carousel-mode {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  padding: 6px 2px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(59, 130, 246, 0.45) rgba(30, 41, 59, 0.5);
+}
+
+.books-grid.carousel-mode::-webkit-scrollbar {
+  height: 6px;
+}
+
+.books-grid.carousel-mode::-webkit-scrollbar-track {
+  background: rgba(30, 41, 59, 0.5);
+  border-radius: 99px;
+}
+
+.books-grid.carousel-mode::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.45);
+  border-radius: 99px;
+}
+
+.books-grid.carousel-mode::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+.books-grid.carousel-mode .book-card {
+  flex: 0 0 165px;
+  width: 165px;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 640px) {
+  .books-grid.carousel-mode {
+    gap: 20px;
+  }
+
+  .books-grid.carousel-mode .book-card {
+    flex: 0 0 198px;
+    width: 198px;
+  }
+}
+
+/* Кнопки-стрелки прокрутки по бокам на ПК */
+.carousel-arrow {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .carousel-arrow {
+    position: absolute;
+    top: 38%;
+    transform: translateY(-50%);
+    z-index: 10;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    color: #f8fafc;
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+    transition: background 0.2s, transform 0.2s, opacity 0.2s;
+  }
+
+  .carousel-arrow:hover {
+    background: var(--accent);
+    border-color: var(--accent-light);
+    transform: translateY(-50%) scale(1.08);
+  }
+
+  .carousel-arrow.prev {
+    left: -14px;
+  }
+
+  .carousel-arrow.next {
+    right: -14px;
+  }
+
+  .carousel-arrow.hidden {
+    display: none !important;
   }
 }
 
@@ -107,7 +208,7 @@
   box-shadow: 0 2px 10px rgba(220, 38, 38, 0.6);
 }
 
-/* Заглушка без обложки (сохраняет аккуратную рамку внутри) */
+/* Заглушка без обложки */
 .cover-stub {
   width: calc(100% - 28px);
   height: calc(100% - 28px);
