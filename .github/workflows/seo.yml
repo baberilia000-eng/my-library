@@ -13,6 +13,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Устанавливаем библиотеку для картинок
+        run: pip install pillow
       - run: python generate_seo.py
       - run: |
           git config user.name "bot"
