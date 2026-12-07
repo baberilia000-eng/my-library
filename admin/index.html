@@ -155,7 +155,7 @@
       <textarea id="bDesc" style="min-height:70px;" placeholder="О чём эта книга..."></textarea>
 
       <label>Импорт из файла (.txt или .fb2 — необязательно):</label>
-      <input type="file" id="bFile" accept=".txt,.fb2" onchange="handleBookFile(this)">
+      <input type="file" id="bFile" onchange="handleBookFile(this)">
       <div id="fileLoadedBadge" class="file-badge hidden">
         <span id="fileLoadedInfo">Файл загружен</span>
         <button type="button" onclick="splitImportedIntoChapters()" class="ch-mini-btn" style="margin-left:auto;color:#60a5fa;">✂️ Разбить на главы</button>
