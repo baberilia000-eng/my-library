@@ -1,0 +1,33 @@
+<div class="reader-overlay" id="readerOverlay">
+  <div class="reader-header">
+    <button onclick="closeReader()" style="background:#ef4444;color:#fff;border:none;padding:7px 14px;border-radius:8px;font-weight:bold;cursor:pointer;">← Назад</button>
+    <div class="reader-controls">
+      <button id="tocToggleBtn" class="hidden" onclick="toggleTocDrawer()">📑 Главы</button>
+      <button onclick="changeFontSize(-2)">A-</button>
+      <button onclick="changeFontSize(2)">A+</button>
+      <button onclick="toggleTheme()">🌗 Тема</button>
+    </div>
+  </div>
+
+  <div class="reader-toc-panel hidden" id="readerTocPanel">
+    <div class="reader-toc-head">
+      <span>Оглавление</span>
+      <button onclick="toggleTocDrawer()">✕</button>
+    </div>
+    <div class="reader-toc-list" id="readerTocList"></div>
+  </div>
+
+  <div class="reader-content-wrap">
+    <div class="reader-text">
+      <h1 id="readerTitle"></h1>
+      <div class="reader-meta" id="readerAuthor"></div>
+      <h2 class="reader-chapter-heading hidden" id="readerChapterTitle"></h2>
+      <div id="readerBody"></div>
+      <div class="reader-chapter-nav hidden" id="readerChapterNav">
+        <button id="prevChapterBtn" onclick="switchChapter(-1)">← Пред. глава</button>
+        <span id="chapterCounterLabel"></span>
+        <button id="nextChapterBtn" onclick="switchChapter(1)">След. глава →</button>
+      </div>
+    </div>
+  </div>
+</div>
