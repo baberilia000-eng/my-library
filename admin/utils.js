@@ -8,7 +8,7 @@ function b64Decode(str) {
 
 function decodeSmartText(buffer) {
   const utf8 = new TextDecoder('utf-8').decode(buffer);
-  const head = utf8.slice(0, 300);
+  const head = utf8.slice(0, 350);
 
   const encMatch = head.match(/encoding=["']([^"']+)["']/i);
   if (encMatch) {
@@ -67,6 +67,102 @@ function fixCaesarShiftIfNeeded(text) {
   return text;
 }
 
+function extractFb2Sections(bodyEl) {
+  const chapters = [];
+  const topSections = Array.from(bodyEl.children).filter(
+    el => el.tagName.toLowerCase() === 'section'
+  );
+
+  const collectSection = (secEl, fallbackIdx) => {
+    const nested = Array.from(secEl.children).filter(
+      el => el.tagName.toLowerCase() === 'section'
+    );
+
+    const ownTitleEl = Array.from(secEl.children).find(
+      el => el.tagName.toLowerCase() === 'title'
+    );
+    const ownTitle = ownTitleEl
+      ? fixCaesarShiftIfNeeded(ownTitleEl.textContent.replace(/\s+/g, ' ').trim())
+      : '';
+
+    const ownParagraphs = [];
+    for (const child of Array.from(secEl.children)) {
+      const tag = child.tagName.toLowerCase();
+      if (tag === 'section' || tag === 'title') continue;
+      const clean = child.textContent.replace(/\s+/g, ' ').trim();
+      if (clean) ownParagraphs.push(fixCaesarShiftIfNeeded(clean));
+    }
+
+    if (ownParagraphs.length) {
+      chapters.push({
+        title: ownTitle || `Глава ${chapters.length + 1}`,
+        content: ownParagraphs.join('\n\n'),
+        collapsed: true
+      });
+    } else if (ownTitle && nested.length) {
+      // Если это раздел-обёртка (например «Часть 1»), передаём заголовок первой вложенной главе
+      const firstNestedTitle = nested[0].querySelector('title');
+      if (!firstNestedTitle) {
+        const fakeTitle = document.createElement('title');
+        fakeTitle.textContent = ownTitle;
+        nested[0].prepend(fakeTitle);
+      }
+    }
+
+    nested.forEach((sub, idx) => collectSection(sub, idx + 1));
+  };
+
+  if (topSections.length) {
+    topSections.forEach((sec, idx) => collectSection(sec, idx + 1));
+  } else {
+    const allParas = Array.from(bodyEl.querySelectorAll('p, subtitle, cite, poem'))
+      .map(el => fixCaesarShiftIfNeeded(el.textContent.replace(/\s+/g, ' ').trim()))
+      .filter(Boolean);
+    if (allParas.length) {
+      chapters.push({
+        title: 'Глава 1',
+        content: allParas.join('\n\n'),
+        collapsed: false
+      });
+    }
+  }
+
+  return chapters;
+}
+
+function extractFb2CoverBlob(doc) {
+  try {
+    const coverImg = doc.querySelector('coverpage image');
+    if (!coverImg) return null;
+
+    let href = '';
+    for (const attr of Array.from(coverImg.attributes)) {
+      if (attr.name.toLowerCase().endsWith('href')) {
+        href = attr.value.replace(/^#/, '').trim();
+        break;
+      }
+    }
+    if (!href) return null;
+
+    const binaries = Array.from(doc.querySelectorAll('binary'));
+    const targetBin = binaries.find(b => (b.getAttribute('id') || '').trim() === href);
+    if (!targetBin) return null;
+
+    const mime = targetBin.getAttribute('content-type') || 'image/jpeg';
+    const b64 = targetBin.textContent.replace(/\s+/g, '');
+    if (!b64) return null;
+
+    const byteChars = atob(b64);
+    const byteNums = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+      byteNums[i] = byteChars.charCodeAt(i);
+    }
+    return new Blob([new Uint8Array(byteNums)], { type: mime });
+  } catch (_) {
+    return null;
+  }
+}
+
 function parseBookFile(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -78,6 +174,8 @@ function parseBookFile(file) {
       let suggestedTitle = rawName;
       let suggestedAuthor = '';
       let suggestedDesc = '';
+      let extractedChapters = null;
+      let coverBlob = null;
 
       if (rawName.includes(' - ')) {
         const parts = rawName.split(' - ');
@@ -86,37 +184,55 @@ function parseBookFile(file) {
       }
 
       if (file.name.toLowerCase().endsWith('.fb2')) {
-        const doc = new DOMParser().parseFromString(text, 'text/xml');
+        // Парсим через text/html — он не падает на неэкранированных & и битых тегах
+        const doc = new DOMParser().parseFromString(text, 'text/html');
 
-        const titleEl = doc.querySelector('title-info > book-title');
+        const titleEl = doc.querySelector('title-info book-title');
         if (titleEl && titleEl.textContent.trim()) {
-          suggestedTitle = fixCaesarShiftIfNeeded(titleEl.textContent.trim());
+          suggestedTitle = fixCaesarShiftIfNeeded(titleEl.textContent.replace(/\s+/g, ' ').trim());
         }
 
-        const first = doc.querySelector('title-info > author > first-name')?.textContent.trim() || '';
-        const last = doc.querySelector('title-info > author > last-name')?.textContent.trim() || '';
+        const first = doc.querySelector('title-info author first-name')?.textContent.trim() || '';
+        const last = doc.querySelector('title-info author last-name')?.textContent.trim() || '';
         if (first || last) {
           suggestedAuthor = fixCaesarShiftIfNeeded(`${first} ${last}`.trim());
         }
 
-        const annotEl = doc.querySelector('title-info > annotation');
+        const annotEl = doc.querySelector('title-info annotation');
         if (annotEl && annotEl.textContent.trim()) {
-          suggestedDesc = fixCaesarShiftIfNeeded(annotEl.textContent.trim().replace(/\s+/g, ' '));
+          suggestedDesc = fixCaesarShiftIfNeeded(annotEl.textContent.replace(/\s+/g, ' ').trim());
         }
 
-        const body = doc.querySelector('body');
-        text = body
-          ? Array.from(body.querySelectorAll('p, title')).map(el => el.textContent.trim()).join('\n\n')
-          : text.replace(/<[^>]+>/g, ' ');
-      }
+        coverBlob = extractFb2CoverBlob(doc);
 
-      text = fixCaesarShiftIfNeeded(text);
+        // Удаляем binary и description перед извлечением текста, чтобы base64 не попал в книгу
+        doc.querySelectorAll('binary, description').forEach(el => el.remove());
+
+        const bodyEl = doc.querySelector('body');
+        if (bodyEl) {
+          extractedChapters = extractFb2Sections(bodyEl);
+          if (extractedChapters.length) {
+            text = extractedChapters.map(c => `${c.title}\n\n${c.content}`).join('\n\n');
+          } else {
+            text = Array.from(bodyEl.querySelectorAll('p, title'))
+              .map(el => fixCaesarShiftIfNeeded(el.textContent.trim()))
+              .filter(Boolean)
+              .join('\n\n');
+          }
+        } else {
+          text = fixCaesarShiftIfNeeded(doc.body ? doc.body.textContent : text);
+        }
+      } else {
+        text = fixCaesarShiftIfNeeded(text);
+      }
 
       resolve({
         text: text.trim(),
         suggestedTitle,
         suggestedAuthor,
-        suggestedDesc
+        suggestedDesc,
+        extractedChapters,
+        coverBlob
       });
     };
     reader.onerror = () => reject(new Error('Не удалось прочитать файл книги'));
@@ -124,7 +240,7 @@ function parseBookFile(file) {
   });
 }
 
-function compressCover(file, maxWidth = 450, quality = 0.78) {
+function compressCover(fileOrBlob, maxWidth = 450, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -146,6 +262,6 @@ function compressCover(file, maxWidth = 450, quality = 0.78) {
       img.src = e.target.result;
     };
     reader.onerror = () => reject(new Error('Не удалось открыть картинку'));
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(fileOrBlob);
   });
 }
