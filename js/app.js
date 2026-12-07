@@ -1,9 +1,11 @@
 let allBooks = [];
+let searchDebounceTimer = null;
 
 async function loadBooks() {
-  setupCarouselControls();
+  if (typeof setupCarouselControls === 'function') setupCarouselControls();
   try {
-    const res = await fetch('books.json?v=' + Date.now());
+    const cacheBucket = Math.floor(Date.now() / 180000);
+    const res = await fetch('books.json?v=' + cacheBucket);
     if (!res.ok) throw new Error('Ошибка чтения books.json');
 
     const data = await res.json();
@@ -22,5 +24,9 @@ async function loadBooks() {
   }
 }
 
-document.getElementById('searchInput').addEventListener('input', renderBooks);
+document.getElementById('searchInput').addEventListener('input', () => {
+  clearTimeout(searchDebounceTimer);
+  searchDebounceTimer = setTimeout(renderBooks, 220);
+});
+
 loadBooks();
