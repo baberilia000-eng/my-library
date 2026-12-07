@@ -1,9 +1,20 @@
 const bookId = new URLSearchParams(window.location.search).get('id');
 
+function toFastCdnUrl(url) {
+  if (!url) return '';
+  const rawPrefix = 'https://' + 'raw.' + 'githubusercontent.com' + '/';
+  if (!url.startsWith(rawPrefix)) return url;
+  const parts = url.slice(rawPrefix.length).split('/');
+  if (parts.length < 4) return url;
+  const cdnBase = 'https://' + 'cdn.' + 'jsdelivr.net' + '/gh/';
+  return cdnBase + parts[0] + '/' + parts[1] + '@' + parts[2] + '/' + parts.slice(3).join('/');
+}
+
 async function loadBook() {
   const wrap = document.getElementById('bookPage');
   try {
-    const res = await fetch('books.json?v=' + Date.now());
+    const cacheBucket = Math.floor(Date.now() / 180000);
+    const res = await fetch('books.json?v=' + cacheBucket);
     if (!res.ok) throw new Error('books.json недоступен');
     const data = await res.json();
     const book = (data.books || []).find(b => String(b.id) === String(bookId));
@@ -29,13 +40,17 @@ function renderBook(book) {
   const layout = document.createElement('div');
   layout.className = 'bp-layout';
 
-  // Обложка
+  // Обложка через быстрый CDN
   const cover = document.createElement('div');
   cover.className = 'bp-cover';
   if (book.cover) {
     const img = document.createElement('img');
-    img.src = book.cover;
+    img.src = toFastCdnUrl(book.cover);
     img.alt = book.title;
+    img.decoding = 'async';
+    img.onerror = () => {
+      if (img.src !== book.cover) img.src = book.cover;
+    };
     cover.appendChild(img);
   } else {
     cover.textContent = book.title;
@@ -174,6 +189,15 @@ function renderBook(book) {
   wrap.appendChild(layout);
 }
 
+function createChapterLink(book, chTitle, idx, isCurrent, isAdult) {
+  const link = document.createElement('a');
+  link.href = `index.html?book=${book.id}&ch=${idx}`;
+  link.textContent = `${idx + 1}. ${chTitle}${isCurrent ? '  •  📍 Вы здесь' : ''}`;
+  link.style.cssText = `padding:9px 12px;background:${isCurrent ? 'rgba(59,130,246,0.16)' : '#1e293b'};border:1px solid ${isCurrent ? '#3b82f6' : '#334155'};border-radius:8px;color:#f8fafc;text-decoration:none;font-size:14px;`;
+  bindAgeProtectedLink(link, isAdult);
+  return link;
+}
+
 function renderBookToc(container, book, saved, isAdult) {
   const tocBox = document.createElement('div');
   tocBox.style.cssText = 'margin-top:22px;padding-top:16px;border-top:1px solid #334155;';
@@ -188,26 +212,26 @@ function renderBookToc(container, book, saved, isAdult) {
 
   const MAX_VISIBLE = 5;
   const totalChapters = book.chapters.length;
-  const hiddenLinks = [];
+  let hasHidden = false;
 
-  book.chapters.forEach((chTitle, idx) => {
-    const isCurrent = saved && saved.chapterIdx === idx;
-    const link = document.createElement('a');
-    link.href = `index.html?book=${book.id}&ch=${idx}`;
-    link.textContent = `${idx + 1}. ${chTitle}${isCurrent ? '  •  📍 Вы здесь' : ''}`;
-    link.style.cssText = `padding:9px 12px;background:${isCurrent ? 'rgba(59,130,246,0.16)' : '#1e293b'};border:1px solid ${isCurrent ? '#3b82f6' : '#334155'};border-radius:8px;color:#f8fafc;text-decoration:none;font-size:14px;`;
-    bindAgeProtectedLink(link, isAdult);
+  const renderTocItems = (expanded) => {
+    list.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    book.chapters.forEach((chTitle, idx) => {
+      const isCurrent = saved && saved.chapterIdx === idx;
+      if (!expanded && totalChapters > MAX_VISIBLE && idx >= MAX_VISIBLE && !isCurrent) {
+        hasHidden = true;
+        return;
+      }
+      fragment.appendChild(createChapterLink(book, chTitle, idx, isCurrent, isAdult));
+    });
+    list.appendChild(fragment);
+  };
 
-    if (totalChapters > MAX_VISIBLE && idx >= MAX_VISIBLE && !isCurrent) {
-      link.style.display = 'none';
-      hiddenLinks.push(link);
-    }
-    list.appendChild(link);
-  });
-
+  renderTocItems(false);
   tocBox.appendChild(list);
 
-  if (hiddenLinks.length > 0) {
+  if (hasHidden) {
     const tocToggleBtn = document.createElement('button');
     tocToggleBtn.type = 'button';
     tocToggleBtn.className = 'bp-desc-toggle';
@@ -217,7 +241,7 @@ function renderBookToc(container, book, saved, isAdult) {
     let isTocExpanded = false;
     tocToggleBtn.addEventListener('click', () => {
       isTocExpanded = !isTocExpanded;
-      hiddenLinks.forEach(item => { item.style.display = isTocExpanded ? 'block' : 'none'; });
+      renderTocItems(isTocExpanded);
       tocToggleBtn.textContent = isTocExpanded ? 'Свернуть оглавление ▴' : `Показать все главы (${totalChapters}) ▾`;
     });
 
