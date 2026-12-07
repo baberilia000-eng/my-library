@@ -4,7 +4,7 @@ let searchDebounceTimer = null;
 async function loadBooks() {
   if (typeof setupCarouselControls === 'function') setupCarouselControls();
   try {
-    const cacheBucket = Math.floor(Date.now() / 180000);
+    const cacheBucket = Math.floor(Date.now() / 30000);
     const res = await fetch('books.json?v=' + cacheBucket);
     if (!res.ok) throw new Error('Ошибка чтения books.json');
 
