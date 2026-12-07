@@ -42,6 +42,13 @@ def fetch_json(url):
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read().decode('utf-8'))
 
+def clean_text(raw):
+    if not raw:
+        return ""
+    text = html.unescape(raw)
+    text = re.sub(r"http[s]?://\S+", "", text)
+    return text.strip()
+
 def send_to_indexnow(urls):
     if not urls:
         print("Новых книг нет — отправка в IndexNow не требуется.")
@@ -98,9 +105,10 @@ def main():
             genre = html.escape(book.get("genre", "").strip())
             genre_lower = genre.lower()
 
-            raw_desc = book.get("description", "").replace("\n", " ").strip()
+            cleaned_desc = clean_text(book.get("description", ""))
+            raw_desc = cleaned_desc.replace("\n", " ").strip()
             short_desc = html.escape(raw_desc[:160] + ("..." if len(raw_desc) > 160 else ""))
-            full_desc = html.escape(book.get("description", "")).replace("\n", "<br>")
+            full_desc = html.escape(cleaned_desc).replace("\n", "<br>")
             cover = html.escape(book.get("cover", ""))
             text_url = book.get("textUrl", "")
 
@@ -131,9 +139,12 @@ def main():
   <title>{page_title}</title>
   <meta name="description" content="{meta_desc}">
   <link rel="canonical" href="{page_url}">
+  <meta property="og:url" content="{page_url}">
   <meta property="og:title" content="{page_title}">
   <meta property="og:description" content="{meta_desc}">
   <meta property="og:image" content="{cover}">
+  <meta property="og:image:width" content="600">
+  <meta property="og:image:height" content="850">
   <meta property="og:type" content="book">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/reader.css">
