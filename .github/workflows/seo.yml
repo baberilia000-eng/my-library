@@ -20,3 +20,20 @@ jobs:
           git add books/ sitemap.xml
           git commit -m "Update SEO" || exit 0
           git push
+
+      - name: Ждём обновления сайта (45 сек)
+        run: sleep 45
+
+      - name: Публикуем новые книги в ВК с обложкой
+        env:
+          VK_TOKEN: ${{ secrets.VK_TOKEN }}
+          VK_GROUP_ID: ${{ secrets.VK_GROUP_ID }}
+        run: python vk_poster.py
+
+      - name: Сохраняем историю постов ВК
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@github.com"
+          git add vk_posted.json
+          git commit -m "Update vk_posted.json" || exit 0
+          git push
