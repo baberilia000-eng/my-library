@@ -145,6 +145,8 @@ async function addBook() {
 
     ['bTitle', 'bAuthor', 'bGenre', 'bDesc', 'bCover', 'bFile'].forEach(el => $(el).value = '');
     clearLoadedFile();
+    if (typeof clearCoverPreview === 'function') clearCoverPreview();
+    selectedSubgenres = [];
     renderSubgenres();
     setAgeRating('');
     setPlacement('home');
