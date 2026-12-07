@@ -180,6 +180,11 @@ function renderBook(book) {
   libBtn.onclick = () => updateLibBtnStyle(toggleBookInLibrary(book.id));
   info.appendChild(libBtn);
 
+  // Панель быстрой модерации (видна только при наличии токена админа)
+  if (typeof renderBookModeratorPanel === 'function') {
+    renderBookModeratorPanel(info, book, (updatedBook) => renderBook(updatedBook));
+  }
+
   // Компактное оглавление
   if (book.chapters && book.chapters.length > 1) {
     renderBookToc(info, book, saved, isAdult);
