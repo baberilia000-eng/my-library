@@ -107,6 +107,36 @@
       border-color: #ef4444;
       color: #fca5a5;
     }
+    /* Предпросмотр обложки */
+    .cover-preview-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0 14px;
+      padding: 10px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+    .cover-preview-wrap.hidden {
+      display: none;
+    }
+    .cover-preview-img {
+      width: 68px;
+      height: 98px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      flex-shrink: 0;
+    }
+    .cover-preview-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
   </style>
 </head>
 <body>
@@ -150,7 +180,15 @@
       </div>
 
       <label>Обложка (сожмётся автоматически до ~50 КБ)</label>
-      <input type="file" id="bCover" accept="image/*">
+      <input type="file" id="bCover" accept="image/*" onchange="previewCoverInput(this)">
+      <div id="coverPreviewWrap" class="cover-preview-wrap hidden">
+        <img id="coverPreviewImg" class="cover-preview-img" src="" alt="Предпросмотр обложки">
+        <div class="cover-preview-meta">
+          <span id="coverPreviewInfo">Обложка выбрана</span>
+          <button type="button" class="ch-mini-btn del" style="width:fit-content;" onclick="clearCoverPreview()">✕ Убрать обложку</button>
+        </div>
+      </div>
+
       <label>Краткое описание</label>
       <textarea id="bDesc" style="min-height:70px;" placeholder="О чём эта книга..."></textarea>
 
