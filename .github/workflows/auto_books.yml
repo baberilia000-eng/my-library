@@ -29,12 +29,6 @@ jobs:
       - name: Запускаем робота
         run: python bot_importer.py
 
-      - name: Публикуем новые книги в ВК
-        env:
-          VK_TOKEN: ${{ secrets.VK_TOKEN }}
-          VK_GROUP_ID: ${{ secrets.VK_GROUP_ID }}
-        run: python vk_poster.py
-
       - name: Сохраняем тексты и обложки в libhub-storage
         run: |
           cd storage_repo
@@ -44,10 +38,10 @@ jobs:
           git commit -m "Bot: добавлены новые книги" || exit 0
           git push
 
-      - name: Обновляем books.json и историю постинга на сайте
+      - name: Обновляем books.json на сайте
         run: |
           git config user.name "LIBHUB Bot"
-          git config user.email "bot@https://github.com"
-          git add books.json vk_posted.json
-          git commit -m "Bot: обновлён каталог books.json и посты ВК" || exit 0
+          git config user.email "bot@github.com"
+          git add books.json
+          git commit -m "Bot: обновлён каталог books.json" || exit 0
           git push
