@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import html
 import urllib.request
 from datetime import datetime
@@ -17,6 +18,25 @@ SCHEMA_BOOK = PROTO_S + "schema" + ".org" + "/Book"
 SITEMAP_XMLNS = PROTO_H + "www.sitemaps" + ".org" + "/schemas/sitemap/0.9"
 OUTPUT_DIR = "books"
 
+def get_existing_urls():
+    existing = {}
+    if not os.path.exists("sitemap.xml"):
+        return existing
+    try:
+        with open("sitemap.xml", "r", encoding="utf-8") as f:
+            content = f.read()
+        blocks = re.findall(r"<url>(.*?)</url>", content, re.DOTALL)
+        for block in blocks:
+            loc_match = re.search(r"<loc>(.*?)</loc>", block)
+            mod_match = re.search(r"<lastmod>(.*?)</lastmod>", block)
+            if loc_match:
+                url = loc_match.group(1).strip()
+                lastmod = mod_match.group(1).strip() if mod_match else ""
+                existing[url] = lastmod
+    except Exception as e:
+        print(f"Не удалось прочитать старый sitemap.xml: {e}")
+    return existing
+
 def fetch_json(url):
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req, timeout=15) as resp:
@@ -24,6 +44,7 @@ def fetch_json(url):
 
 def send_to_indexnow(urls):
     if not urls:
+        print("Новых книг нет — отправка в IndexNow не требуется.")
         return
     payload = json.dumps({
         "host": SITE_HOST,
@@ -39,7 +60,7 @@ def send_to_indexnow(urls):
     )
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            print(f"Яндекс IndexNow принял ссылки! Статус: {resp.status} (отправлено: {len(urls)})")
+            print(f"Яндекс IndexNow принял новые ссылки! Статус: {resp.status} (отправлено: {len(urls)})")
     except Exception as e:
         print(f"Ошибка отправки в IndexNow: {e}")
 
@@ -51,8 +72,9 @@ def main():
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     today = datetime.now().strftime("%Y-%m-%d")
+    old_urls = get_existing_urls()
 
-    raw_urls = [SITE_DOMAIN + "/"]
+    new_urls_to_notify = []
     sitemap_urls = [
         f"""  <url>
     <loc>{SITE_DOMAIN}/</loc>
@@ -63,41 +85,54 @@ def main():
 
     for book in books:
         book_id = str(book.get("id", ""))
-        title = html.escape(book.get("title", "Без названия"))
-        author = html.escape(book.get("author", "Неизвестный автор"))
-        genre = html.escape(book.get("genre", ""))
-        raw_desc = book.get("description", "").replace("\n", " ").strip()
-        short_desc = html.escape(raw_desc[:160] + ("..." if len(raw_desc) > 160 else ""))
-        full_desc = html.escape(book.get("description", "")).replace("\n", "<br>")
-        cover = html.escape(book.get("cover", ""))
-        text_url = book.get("textUrl", "")
-
-        preview_text = ""
-        if text_url and text_url.startswith("http"):
-            try:
-                text_data = fetch_json(text_url)
-                chapters = text_data.get("chapters", [])
-                if chapters:
-                    ch_title = html.escape(chapters[0].get("title", "Глава 1"))
-                    ch_body = html.escape(chapters[0].get("content", "")[:4000]).replace("\n", "</p><p>")
-                    preview_text = f"<h2>{ch_title}</h2><p>{ch_body}...</p>"
-            except Exception as e:
-                print(f"Текст пропущен для {title}: {e}")
-
         page_filename = f"{book_id}.html"
         page_path = os.path.join(OUTPUT_DIR, page_filename)
-        page_url = f"{SITE_DOMAIN}/{OUTPUT_DIR}/{page_filename}"
+        page_url = SITE_DOMAIN + "/" + OUTPUT_DIR + "/" + page_filename
 
-        page_html = f"""<!DOCTYPE html>
+        is_new_book = (page_url not in old_urls) or (not os.path.exists(page_path))
+        book_lastmod = today if is_new_book else (old_urls.get(page_url) or today)
+
+        if is_new_book:
+            title = html.escape(book.get("title", "Без названия"))
+            author = html.escape(book.get("author", "Неизвестный автор"))
+            genre = html.escape(book.get("genre", "").strip())
+            genre_lower = genre.lower()
+
+            raw_desc = book.get("description", "").replace("\n", " ").strip()
+            short_desc = html.escape(raw_desc[:160] + ("..." if len(raw_desc) > 160 else ""))
+            full_desc = html.escape(book.get("description", "")).replace("\n", "<br>")
+            cover = html.escape(book.get("cover", ""))
+            text_url = book.get("textUrl", "")
+
+            if genre:
+                page_title = f"{title} — {author} | Читать {genre_lower} онлайн на LIBHUB"
+                meta_desc = f"Читать {genre_lower} «{title}» ({author}) онлайн бесплатно на LIBHUB. {short_desc}"
+            else:
+                page_title = f"{title} — {author} | Читать онлайн на LIBHUB"
+                meta_desc = f"Читать книгу «{title}» автора {author} онлайн бесплатно на LIBHUB. {short_desc}"
+
+            preview_text = ""
+            if text_url and text_url.startswith("http"):
+                try:
+                    text_data = fetch_json(text_url)
+                    chapters = text_data.get("chapters", [])
+                    if chapters:
+                        ch_title = html.escape(chapters[0].get("title", "Глава 1"))
+                        ch_body = html.escape(chapters[0].get("content", "")[:4000]).replace("\n", "</p><p>")
+                        preview_text = f"<h2>{ch_title}</h2><p>{ch_body}...</p>"
+                except Exception as e:
+                    print(f"Текст пропущен для {title}: {e}")
+
+            page_html = f"""<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{title} — {author} | Читать онлайн на LIBHUB</title>
-  <meta name="description" content="Читать книгу «{title}» автора {author} онлайн бесплатно. {short_desc}">
+  <title>{page_title}</title>
+  <meta name="description" content="{meta_desc}">
   <link rel="canonical" href="{page_url}">
-  <meta property="og:title" content="{title} — {author}">
-  <meta property="og:description" content="{short_desc}">
+  <meta property="og:title" content="{page_title}">
+  <meta property="og:description" content="{meta_desc}">
   <meta property="og:image" content="{cover}">
   <meta property="og:type" content="book">
   <link rel="stylesheet" href="../css/base.css">
@@ -130,23 +165,27 @@ def main():
 </body>
 </html>"""
 
-        with open(page_path, "w", encoding="utf-8") as f:
-            f.write(page_html)
+            with open(page_path, "w", encoding="utf-8") as f:
+                f.write(page_html)
 
-        raw_urls.append(page_url)
+            new_urls_to_notify.append(page_url)
+            print(f"Создана новая страница: {page_path}")
+
         sitemap_urls.append(f"""  <url>
     <loc>{page_url}</loc>
-    <lastmod>{today}</lastmod>
+    <lastmod>{book_lastmod}</lastmod>
     <priority>0.8</priority>
   </url>""")
-        print(f"Создана страница: {page_path}")
+
+    if new_urls_to_notify:
+        new_urls_to_notify.insert(0, SITE_DOMAIN + "/")
 
     sitemap_content = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="{SITEMAP_XMLNS}">\n' + "\n".join(sitemap_urls) + "\n</urlset>"
     with open("sitemap.xml", "w", encoding="utf-8") as f:
         f.write(sitemap_content)
 
-    print("Готово! Файл sitemap.xml обновлен.")
-    send_to_indexnow(raw_urls)
+    print(f"Готово! Файл sitemap.xml обновлен (всего книг: {len(books)}, новых: {len(new_urls_to_notify) - 1 if new_urls_to_notify else 0}).")
+    send_to_indexnow(new_urls_to_notify)
 
 if __name__ == "__main__":
     main()
