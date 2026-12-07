@@ -1,3 +1,10 @@
+const CAROUSEL_LIMIT = 15;
+const GRID_BATCH_SIZE = 30;
+
+let currentFilteredList = [];
+let renderedGridCount = 0;
+let gridObserver = null;
+
 function createBookCard(book) {
   const card = document.createElement('div');
   card.className = 'book-card';
@@ -18,6 +25,7 @@ function createBookCard(book) {
     img.src = typeof toFastCdnUrl === 'function' ? toFastCdnUrl(book.cover) : book.cover;
     img.alt = book.title;
     img.loading = 'lazy';
+    img.decoding = 'async';
     img.onerror = () => {
       if (img.src !== book.cover) img.src = book.cover;
     };
@@ -99,18 +107,73 @@ function createGenreSection(title, books, genreFilterValue) {
 
   const track = document.createElement('div');
   track.className = 'genre-track';
-  books.forEach(b => track.appendChild(createBookCard(b)));
+  books.slice(0, CAROUSEL_LIMIT).forEach(b => track.appendChild(createBookCard(b)));
 
   section.append(head, wrapWithCarousel(track));
   return section;
 }
 
+function cleanupGridPagination() {
+  if (gridObserver) {
+    gridObserver.disconnect();
+    gridObserver = null;
+  }
+  const oldMore = document.getElementById('gridLoadMoreWrap');
+  if (oldMore) oldMore.remove();
+}
+
+function appendNextGridBatch() {
+  const grid = document.getElementById('booksGrid');
+  if (!grid || renderedGridCount >= currentFilteredList.length) {
+    cleanupGridPagination();
+    return;
+  }
+
+  cleanupGridPagination();
+
+  const nextSlice = currentFilteredList.slice(renderedGridCount, renderedGridCount + GRID_BATCH_SIZE);
+  const fragment = document.createDocumentFragment();
+  nextSlice.forEach(book => fragment.appendChild(createBookCard(book)));
+  grid.appendChild(fragment);
+  renderedGridCount += nextSlice.length;
+
+  if (renderedGridCount < currentFilteredList.length) {
+    const remaining = currentFilteredList.length - renderedGridCount;
+    const moreWrap = document.createElement('div');
+    moreWrap.id = 'gridLoadMoreWrap';
+    moreWrap.style.cssText = 'grid-column:1/-1;display:flex;justify-content:center;padding:18px 0 8px;';
+
+    const moreBtn = document.createElement('button');
+    moreBtn.type = 'button';
+    moreBtn.className = 'btn-apply';
+    moreBtn.style.cssText = 'padding:10px 22px;border-radius:10px;cursor:pointer;';
+    moreBtn.textContent = `Показать ещё (${remaining})`;
+    moreBtn.onclick = appendNextGridBatch;
+
+    moreWrap.appendChild(moreBtn);
+    grid.appendChild(moreWrap);
+
+    if ('IntersectionObserver' in window) {
+      gridObserver = new IntersectionObserver((entries) => {
+        if (entries[0] && entries[0].isIntersecting) {
+          appendNextGridBatch();
+        }
+      }, { rootMargin: '300px' });
+      gridObserver.observe(moreWrap);
+    }
+  }
+}
+
 function renderBooks() {
+  cleanupGridPagination();
+
   const query = document.getElementById('searchInput').value.toLowerCase().trim();
   const grid = document.getElementById('booksGrid');
   grid.innerHTML = '';
 
-  const myLibIds = typeof getMyLibraryIds === 'function' ? getMyLibraryIds() : [];
+  const myLibSet = new Set(
+    (typeof getMyLibraryIds === 'function' ? getMyLibraryIds() : []).map(String)
+  );
   const isSearchingOrFiltering = Boolean(
     filterState.onlyLibrary ||
     query ||
@@ -121,7 +184,7 @@ function renderBooks() {
   );
 
   let filtered = allBooks.filter(book => {
-    if (filterState.onlyLibrary && !myLibIds.includes(String(book.id))) return false;
+    if (filterState.onlyLibrary && !myLibSet.has(String(book.id))) return false;
     if (!isSearchingOrFiltering && book.placement === 'filter') return false;
 
     const bookSubs = book.subgenres || [];
@@ -184,9 +247,9 @@ function renderBooks() {
     return;
   }
 
-  // При поиске или фильтрации — обычная сетка
+  // При поиске или фильтрации — порционная сетка
   grid.classList.remove('sections-mode');
-  const fragment = document.createDocumentFragment();
-  filtered.forEach(book => fragment.appendChild(createBookCard(book)));
-  grid.appendChild(fragment);
+  currentFilteredList = filtered;
+  renderedGridCount = 0;
+  appendNextGridBatch();
 }
