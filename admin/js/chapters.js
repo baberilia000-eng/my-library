@@ -1,3 +1,43 @@
+let currentCoverPreviewUrl = '';
+
+function showCoverPreview(fileOrBlob, sourceLabel) {
+  const wrap = $('coverPreviewWrap');
+  const img = $('coverPreviewImg');
+  const info = $('coverPreviewInfo');
+  if (!wrap || !img) return;
+
+  if (currentCoverPreviewUrl) {
+    URL.revokeObjectURL(currentCoverPreviewUrl);
+    currentCoverPreviewUrl = '';
+  }
+
+  if (!fileOrBlob) {
+    img.src = '';
+    wrap.classList.add('hidden');
+    return;
+  }
+
+  currentCoverPreviewUrl = URL.createObjectURL(fileOrBlob);
+  img.src = currentCoverPreviewUrl;
+  const kb = Math.max(1, Math.round(fileOrBlob.size / 1024));
+  if (info) info.textContent = `${sourceLabel || 'Обложка'} (~${kb} КБ)`;
+  wrap.classList.remove('hidden');
+}
+
+function previewCoverInput(input) {
+  const file = input.files && input.files[0];
+  if (!file) {
+    showCoverPreview(null);
+    return;
+  }
+  showCoverPreview(file, file.name);
+}
+
+function clearCoverPreview() {
+  if ($('bCover')) $('bCover').value = '';
+  showCoverPreview(null);
+}
+
 function syncChapters() {
   document.querySelectorAll('.ch-card').forEach((card, i) => {
     if (!chaptersList[i]) return;
@@ -116,12 +156,12 @@ async function handleBookFile(input) {
     if (!$('bAuthor').value && suggestedAuthor) $('bAuthor').value = suggestedAuthor;
     if (!$('bDesc').value && suggestedDesc) $('bDesc').value = suggestedDesc;
 
-    // Автоматически подставляем обложку из FB2, если своя ещё не выбрана
     if (coverBlob && $('bCover') && !$('bCover').files.length) {
       try {
         const dt = new DataTransfer();
         dt.items.add(new File([coverBlob], 'fb2_cover.jpg', { type: coverBlob.type || 'image/jpeg' }));
         $('bCover').files = dt.files;
+        showCoverPreview(coverBlob, 'Обложка из FB2');
       } catch (_) {}
     }
 
