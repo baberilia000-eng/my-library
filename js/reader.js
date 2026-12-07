@@ -3,10 +3,12 @@ const textCache = {};
 
 function toFastCdnUrl(url) {
   if (!url) return '';
-  const rawPrefix = 'https://githubusercontent.com';
+  const rawPrefix = 'https://' + 'https://githubusercontent.com' + '/';
   if (!url.startsWith(rawPrefix)) return url;
   const parts = url.slice(rawPrefix.length).split('/');
-  return parts.length < 4 ? url : `https://jsdelivr.net{parts[0]}/${parts[1]}@${parts[2]}/${parts.slice(3).join('/')}`;
+  if (parts.length < 4) return url;
+  const cdnBase = 'https://' + 'cdn.jsdelivr.net' + '/gh/';
+  return cdnBase + parts[0] + '/' + parts[1] + '@' + parts[2] + '/' + parts.slice(3).join('/');
 }
 
 function parseBookPayload(rawText) {
@@ -114,13 +116,15 @@ function switchChapter(delta) {
 function buildTocList() {
   const list = document.getElementById('readerTocList');
   list.innerHTML = '';
+  const fragment = document.createDocumentFragment();
   currentChapters.forEach((ch, idx) => {
     const item = document.createElement('button');
     item.className = 'toc-item' + (idx === currentChapterIdx ? ' active' : '');
     item.textContent = `${idx + 1}. ${ch.title || 'Глава ' + (idx + 1)}`;
     item.onclick = () => { document.getElementById('readerTocPanel').classList.add('hidden'); renderChapter(idx, 0); };
-    list.appendChild(item);
+    fragment.appendChild(item);
   });
+  list.appendChild(fragment);
 }
 
 function toggleTocDrawer() { document.getElementById('readerTocPanel').classList.toggle('hidden'); }
