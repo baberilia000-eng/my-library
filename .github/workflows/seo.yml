@@ -6,6 +6,10 @@ on:
       - 'books.json'
   workflow_dispatch:
 
+concurrency:
+  group: build-seo-lock
+  cancel-in-progress: false
+
 jobs:
   build-seo:
     runs-on: ubuntu-latest
@@ -24,7 +28,7 @@ jobs:
           git push
 
       - name: Ждём обновления сайта (130 сек)
-        run: sleep 200
+        run: sleep 130
 
       - name: Публикуем новые книги в ВК с обложкой
         env:
