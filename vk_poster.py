@@ -8,11 +8,10 @@ import urllib.parse
 
 VK_TOKEN = os.environ.get("VK_TOKEN")
 VK_GROUP_ID = os.environ.get("VK_GROUP_ID")
-SITE_URL = "https://" + "libhub-books" + ".duckdns.org"
-VK_API_URL = "https://" + "https://vk.com" + "/method/"
+SITE_URL = "https://" + "libhub-books" + "." + "duckdns" + "." + "org"
+VK_API_URL = "https://" + "api" + "." + "vk" + "." + "com" + "/method/"
 BOOKS_FILE = "books.json"
 STATE_FILE = "vk_posted.json"
-
 
 def vk_api(method, params):
     params["access_token"] = VK_TOKEN
@@ -25,14 +24,24 @@ def vk_api(method, params):
             raise RuntimeError(f"Ошибка VK API ({method}): {res['error']}")
         return res["response"]
 
+def upload_cover(book_id, cover_url):
+    img_data = None
+    local_path = os.path.join("storage_repo", "covers", f"{book_id}.jpg")
+    
+    if os.path.exists(local_path):
+        with open(local_path, "rb") as f:
+            img_data = f.read()
+    elif cover_url:
+        try:
+            with urllib.request.urlopen(cover_url, timeout=30) as resp:
+                img_data = resp.read()
+        except Exception as e:
+            print(f"Не удалось скачать обложку по ссылке: {e}")
 
-def upload_cover(cover_url):
-    if not cover_url:
+    if not img_data:
         return None
-    try:
-        with urllib.request.urlopen(cover_url, timeout=30) as resp:
-            img_data = resp.read()
 
+    try:
         group_id_pos = str(abs(int(VK_GROUP_ID)))
         upload_server = vk_api("photos.getWallUploadServer", {"group_id": group_id_pos})
         upload_url = upload_server["upload_url"]
@@ -58,21 +67,19 @@ def upload_cover(cover_url):
         photo_obj = saved[0]
         return f"photo{photo_obj['owner_id']}_{photo_obj['id']}"
     except Exception as e:
-        print(f"Не удалось загрузить обложку ({cover_url}): {e}")
+        print(f"Не удалось загрузить обложку в ВК: {e}")
         return None
-
 
 def clean_description(raw_desc):
     if not raw_desc:
         return ""
     text = html.unescape(raw_desc)
-    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"http[s]?://\S+", "", text)
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     clean = "\n".join(lines)
     if len(clean) > 650:
         clean = clean[:647].rsplit(" ", 1)[0] + "..."
     return clean
-
 
 def build_post_text(book):
     title = book.get("title", "Без названия")
@@ -99,7 +106,6 @@ def build_post_text(book):
     parts.append("\n#LIBHUB #книги #читатьонлайн #литература")
 
     return "\n".join(parts)
-
 
 def main():
     if not VK_TOKEN or not VK_GROUP_ID:
@@ -128,11 +134,18 @@ def main():
 
     for book in reversed(new_books[:5]):
         book_id = book["id"]
+        age = str(book.get("ageRating", "")).strip()
+
+        if "18+" in age:
+            print(f"Пропускаем книгу 18+: {book.get('title')} (ID: {book_id})")
+            posted_ids.add(book_id)
+            continue
+
         print(f"Публикуем книгу: {book.get('title')} (ID: {book_id})")
 
         text = build_post_text(book)
         book_link = SITE_URL + "/books/" + str(book_id) + ".html"
-        photo_attach = upload_cover(book.get("cover"))
+        photo_attach = upload_cover(book_id, book.get("cover"))
 
         attachments = [book_link]
         if photo_attach:
@@ -152,7 +165,6 @@ def main():
         json.dump(sorted(list(posted_ids)), f, ensure_ascii=False, indent=2)
 
     print("Постинг в ВК успешно завершён!")
-
 
 if __name__ == "__main__":
     main()
