@@ -96,14 +96,27 @@ def main():
             continue
 
         print(f"Публикуем книгу: {book.get('title')} (ID: {book_id})")
-
         text = build_post_text(book)
+        book_link = SITE_URL + "/books/" + str(book_id) + ".html"
 
-        vk_api("wall.post", {
-            "owner_id": VK_GROUP_ID,
-            "from_group": 1,
-            "message": text
-        })
+        try:
+            # Пробуем опубликовать с карточкой ссылки и обложкой
+            vk_api("wall.post", {
+                "owner_id": VK_GROUP_ID,
+                "from_group": 1,
+                "message": text,
+                "attachments": book_link
+            })
+        except RuntimeError as e:
+            if "link_photo_sizing_rule" in str(e):
+                print("Обложка не подошла по размеру для карточки ВК, публикуем пост без карточки...")
+                vk_api("wall.post", {
+                    "owner_id": VK_GROUP_ID,
+                    "from_group": 1,
+                    "message": text
+                })
+            else:
+                raise
 
         posted_ids.add(book_id)
         time.sleep(2)
