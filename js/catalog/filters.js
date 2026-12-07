@@ -24,26 +24,74 @@ function initFilterOptions() {
     opt2.textContent = g;
     exSel.appendChild(opt2);
   });
+
+  onModalGenreChange();
+}
+
+function getAllUniqueFilterSubgenres() {
+  const set = new Set();
+  if (typeof GENRES_MAP !== 'undefined') {
+    Object.values(GENRES_MAP).forEach(arr => arr.forEach(s => set.add(s)));
+  }
+  if (Array.isArray(allBooks)) {
+    allBooks.forEach(b => (b.subgenres || []).forEach(s => set.add(s)));
+  }
+  return Array.from(set);
 }
 
 function onModalGenreChange() {
   const genre = document.getElementById('fGenre').value;
   const subRow = document.getElementById('fSubgenreRow');
   const subSel = document.getElementById('fSubgenre');
-  subSel.innerHTML = '<option value="all">Любой поджанр</option>';
+  const prevValue = subSel.value;
 
-  if (genre === 'all' || typeof GENRES_MAP === 'undefined' || !GENRES_MAP[genre]) {
+  subSel.innerHTML = '<option value="all">Любой поджанр / форма</option>';
+  const allSubs = getAllUniqueFilterSubgenres();
+
+  if (!allSubs.length) {
     subRow.classList.add('hidden');
     return;
   }
 
   subRow.classList.remove('hidden');
-  GENRES_MAP[genre].forEach(sub => {
-    const opt = document.createElement('option');
-    opt.value = sub;
-    opt.textContent = sub;
-    subSel.appendChild(opt);
-  });
+
+  if (genre === 'all' || typeof GENRES_MAP === 'undefined' || !GENRES_MAP[genre]) {
+    allSubs.forEach(sub => {
+      const opt = document.createElement('option');
+      opt.value = sub;
+      opt.textContent = sub;
+      subSel.appendChild(opt);
+    });
+  } else {
+    const primary = GENRES_MAP[genre];
+    const others = allSubs.filter(s => !primary.includes(s));
+
+    const grpMain = document.createElement('optgroup');
+    grpMain.label = genre;
+    primary.forEach(sub => {
+      const opt = document.createElement('option');
+      opt.value = sub;
+      opt.textContent = sub;
+      grpMain.appendChild(opt);
+    });
+    subSel.appendChild(grpMain);
+
+    if (others.length) {
+      const grpOther = document.createElement('optgroup');
+      grpOther.label = 'Другие теги и формы';
+      others.forEach(sub => {
+        const opt = document.createElement('option');
+        opt.value = sub;
+        opt.textContent = sub;
+        grpOther.appendChild(opt);
+      });
+      subSel.appendChild(grpOther);
+    }
+  }
+
+  if (Array.from(subSel.options).some(o => o.value === prevValue)) {
+    subSel.value = prevValue;
+  }
 }
 
 function openFilterModal() {
@@ -77,6 +125,7 @@ function resetFilters() {
   filterState.onlyLibrary = false;
   document.getElementById('fGenre').value = 'all';
   onModalGenreChange();
+  document.getElementById('fSubgenre').value = 'all';
   document.getElementById('fExclude').value = 'none';
   document.getElementById('fSort').value = 'newest';
   updateFilterBadge();
