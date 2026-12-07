@@ -36,7 +36,7 @@
   pointer-events: auto;
 }
 
-/* Выдвижной сайдбар поверх контента */
+/* Выдвижной сайдбар поверх контента с общим скроллером */
 .sidebar {
   position: fixed;
   top: 0;
@@ -44,13 +44,31 @@
   bottom: 0;
   width: 270px;
   max-width: 82vw;
+  max-height: 100dvh;
   background: var(--surface);
   border-right: 1px solid var(--border);
   z-index: 1200;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
   transform: translateX(-100%);
   transition: transform 0.25s ease;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 4px;
 }
 
 .sidebar.open {
@@ -58,11 +76,16 @@
 }
 
 .sidebar-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
   padding: 16px;
   border-bottom: 1px solid var(--border);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .sidebar-close {
@@ -79,8 +102,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  flex: 1;
-  overflow-y: auto;
+  flex: 1 0 auto;
 }
 
 .nav-item {
@@ -123,17 +145,19 @@
 }
 
 .feedback-mail-btn .nav-svg,
-.feedback-copy-btn .nav-svg {
+.feedback-copy-btn .nav-svg,
+.feedback-vk-btn .nav-svg {
   color: currentColor;
 }
 
-/* Блок обратной связи */
+/* Блок обратной связи и соцсетей */
 .sidebar-feedback {
   padding: 12px;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .feedback-title {
@@ -189,9 +213,33 @@
   border-color: var(--muted);
 }
 
+/* Кнопка ВК в самом низу блока связи */
+.feedback-vk-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0077FF;
+  border: 1px solid #0077FF;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: 0.2s;
+}
+
+.feedback-vk-btn:hover {
+  background: #0066dd;
+  border-color: #0066dd;
+}
+
 .sidebar-foot {
   padding: 12px 16px;
   border-top: 1px solid var(--border);
   font-size: 12px;
   color: var(--muted);
+  flex-shrink: 0;
 }
