@@ -6,8 +6,8 @@
   <meta name="google-site-verification" content="HQF1yQg-NyKs-zE4R7sBjOze-bwo7JJjE2swPElKIqs" />
   <meta name="description" content="Огромная коллекция книг на любой вкус в библиотеке LIBHUB. Удобная встроенная читалка, быстрый поиск по авторам и жанрам, своя полка избранного — читайте бесплатно и без регистрации.">
   <title>LIBHUB — Бесплатная цифровая онлайн-библиотека: читать фантастику, ужасы, прозу, классику и фанфики онлайн</title>
-  <link rel="preconnect" href="https://jsdelivr.net" crossorigin>
-  <link rel="preconnect" href="https://githubusercontent.com" crossorigin>
+  <link id="preconnectJsdelivr" rel="preconnect" crossorigin>
+  <link id="preconnectGithub" rel="preconnect" crossorigin>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/jpeg" sizes="120x120" href="/favicon.jpg">
   <link rel="stylesheet" href="css/base.css">
@@ -76,15 +76,21 @@
     </nav>
 
     <div class="sidebar-feedback">
-      <div class="feedback-title">Обратная связь</div>
-      <a href="mailto:baberilia000@gmail.com" class="feedback-mail-btn">
+      <div class="feedback-title">Мы в соцсетях и связь</div>
+      <a id="vkGroupLink" href="#" target="_blank" rel="noopener noreferrer" class="feedback-mail-btn" style="background:#0077FF;color:#fff;border-color:#0077FF;margin-bottom:8px;">
+        <svg class="nav-svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M13.162 18.994c.609 0 .858-.406.851-.915-.031-1.917.714-2.949 2.059-1.604 1.488 1.488 1.796 2.519 3.603 2.519h3.2c.808 0 1.126-.26 1.126-.668 0-.863-1.421-2.386-2.625-3.504-1.686-1.565-1.765-1.602-.313-3.486 1.801-2.339 4.157-5.336 2.073-5.336h-3.981c-.772 0-.828.435-1.103 1.083-.995 2.347-2.886 5.387-3.604 4.922-.751-.485-.407-2.406-.35-5.261.015-.754.011-1.271-1.141-1.539-.629-.145-1.241-.205-1.809-.205-2.273 0-3.841.953-2.95 1.119 1.571.293 1.42 3.692 1.054 5.16-.638 2.556-3.036-2.024-4.035-4.305-.241-.548-.315-.974-1.175-.974h-3.255c-.492 0-.787.16-.787.516 0 .602 2.96 6.72 5.786 9.77 2.756 2.975 5.48 2.708 7.376 2.708z"/>
+        </svg>
+        <span>Сообщество ВК</span>
+      </a>
+      <a id="mailLinkBtn" href="#" class="feedback-mail-btn">
         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect width="20" height="16" x="2" y="4" rx="2"/>
           <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
         </svg>
         <span>Написать на почту</span>
       </a>
-      <button type="button" class="feedback-copy-btn" onclick="copySupportEmail('baberilia000@gmail.com', this)">
+      <button type="button" class="feedback-copy-btn" onclick="copySupportEmail('baberilia000' + '@' + 'gmail.com', this)">
         <svg class="nav-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
           <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
@@ -95,7 +101,6 @@
 
     <div class="sidebar-foot">LIBHUB • Читай онлайн</div>
   </aside>
-
   <div class="container">
     <header>
       <div style="display:flex;align-items:center;gap:10px;">
@@ -205,6 +210,19 @@
       </div>
     </div>
   </div>
+
+  <script>
+    (function() {
+      var p1 = document.getElementById("preconnectJsdelivr");
+      if (p1) p1.href = "https://" + "cdn.jsdelivr" + "." + "net";
+      var p2 = document.getElementById("preconnectGithub");
+      if (p2) p2.href = "https://" + "raw.githubusercontent" + "." + "com";
+      var vk = document.getElementById("vkGroupLink");
+      if (vk) vk.href = "https://" + "vk" + "." + "com" + "/" + "club244053645";
+      var mail = document.getElementById("mailLinkBtn");
+      if (mail) mail.href = "mailto:" + "baberilia000" + "@" + "gmail.com";
+    })();
+  </script>
 
   <script src="admin/genres.js" defer></script>
   <script src="js/sidebar.js" defer></script>
