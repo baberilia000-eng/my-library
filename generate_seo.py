@@ -3,7 +3,9 @@ import os
 import re
 import html
 import urllib.request
+from io import BytesIO
 from datetime import datetime
+from PIL import Image, ImageFilter, ImageEnhance
 
 PROTO_S = "https" + "://"
 PROTO_H = "http" + "://"
@@ -17,6 +19,7 @@ INDEXNOW_API = PROTO_S + "yandex" + ".com" + "/indexnow"
 SCHEMA_BOOK = PROTO_S + "schema" + ".org" + "/Book"
 SITEMAP_XMLNS = PROTO_H + "www.sitemaps" + ".org" + "/schemas/sitemap/0.9"
 OUTPUT_DIR = "books"
+OG_DIR = os.path.join(OUTPUT_DIR, "og")
 
 def get_existing_urls():
     existing = {}
@@ -49,6 +52,42 @@ def clean_text(raw):
     text = re.sub(r"http[s]?://\S+", "", text)
     return text.strip()
 
+def make_og_image(book_id, cover_url):
+    og_filename = f"{book_id}.jpg"
+    og_path = os.path.join(OG_DIR, og_filename)
+    og_url = SITE_DOMAIN + "/" + OUTPUT_DIR + "/og/" + og_filename
+
+    if os.path.exists(og_path):
+        return og_url
+    if not cover_url or not cover_url.startswith("http"):
+        return cover_url
+
+    try:
+        req = urllib.request.Request(cover_url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            img = Image.open(BytesIO(resp.read())).convert("RGB")
+
+        W, H = 1200, 630
+        bg = img.resize((W, H), Image.Resampling.LANCZOS)
+        bg = bg.filter(ImageFilter.GaussianBlur(radius=30))
+        bg = ImageEnhance.Brightness(bg).enhance(0.45)
+
+        target_h = 560
+        ratio = target_h / img.height
+        target_w = int(img.width * ratio)
+        fg = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
+        x = (W - target_w) // 2
+        y = (H - target_h) // 2
+        bg.paste(fg, (x, y))
+
+        bg.save(og_path, "JPEG", quality=88)
+        print(f"Создана широкая OG-обложка: {og_path}")
+        return og_url
+    except Exception as e:
+        print(f"Не удалось создать OG-обложку для {book_id}: {e}")
+        return cover_url
+
 def send_to_indexnow(urls):
     if not urls:
         print("Новых книг нет — отправка в IndexNow не требуется.")
@@ -78,6 +117,7 @@ def main():
     books = data.get("books", []) if isinstance(data, dict) else data
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
+    os.makedirs(OG_DIR, exist_ok=True)
     today = datetime.now().strftime("%Y-%m-%d")
     old_urls = get_existing_urls()
 
@@ -109,7 +149,9 @@ def main():
             raw_desc = cleaned_desc.replace("\n", " ").strip()
             short_desc = html.escape(raw_desc[:160] + ("..." if len(raw_desc) > 160 else ""))
             full_desc = html.escape(cleaned_desc).replace("\n", "<br>")
-            cover = html.escape(book.get("cover", ""))
+            raw_cover = book.get("cover", "")
+            cover = html.escape(raw_cover)
+            og_image = html.escape(make_og_image(book_id, raw_cover))
             text_url = book.get("textUrl", "")
 
             if genre:
@@ -142,9 +184,9 @@ def main():
   <meta property="og:url" content="{page_url}">
   <meta property="og:title" content="{page_title}">
   <meta property="og:description" content="{meta_desc}">
-  <meta property="og:image" content="{cover}">
-  <meta property="og:image:width" content="600">
-  <meta property="og:image:height" content="850">
+  <meta property="og:image" content="{og_image}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:type" content="book">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/reader.css">
