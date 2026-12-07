@@ -1,0 +1,38 @@
+<div class="filter-modal" id="filterModal">
+  <div class="filter-modal-header">
+    <h2>Подобрать книги</h2>
+    <button class="filter-close-btn" onclick="closeFilterModal()">✕</button>
+  </div>
+  <div class="filter-modal-body">
+    <div class="filter-row">
+      <label>Жанр</label>
+      <select id="fGenre" onchange="onModalGenreChange()">
+        <option value="all">Любой жанр</option>
+      </select>
+    </div>
+    <div class="filter-row hidden" id="fSubgenreRow">
+      <label>Поджанр</label>
+      <select id="fSubgenre">
+        <option value="all">Любой поджанр</option>
+      </select>
+    </div>
+    <div class="filter-row">
+      <label>Исключить жанр</label>
+      <select id="fExclude">
+        <option value="none">Ничего не исключать</option>
+      </select>
+    </div>
+    <div class="filter-row">
+      <label>Сортировать</label>
+      <select id="fSort">
+        <option value="newest">Сначала новые</option>
+        <option value="oldest">Сначала старые</option>
+        <option value="alpha">По названию (А–Я)</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-modal-footer">
+    <button class="btn-reset" onclick="resetFilters()">Сбросить</button>
+    <button class="btn-apply" onclick="applyFilters()">Подобрать</button>
+  </div>
+</div>
