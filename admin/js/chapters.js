@@ -128,15 +128,7 @@ function splitByChunksFallback(sourceText) {
   return res;
 }
 
-function splitImportedIntoChapters() {
-  syncChapters();
-  const sourceText = loadedFileText || chaptersList.map(c => c.content).join('\n\n');
-  if (!sourceText || !sourceText.trim()) {
-    alert('Сначала загрузи файл или вставь текст книги.');
-    return;
-  }
-
-  // Ловим: "Глава 1. На берегу лета", "Глава 1", "Часть I", "Пролог", "Эпилог", "1. Название", "***"
+function autoSplitTextSmart(sourceText) {
   const headingRe = /^(?:(?:глава|часть|пролог|эпилог|акт|книга|том|интерлюдия|предисловие|послесловие|chapter|part|prologue|epilogue)(?:[\s:.,—–-]|$).*|(?:[IVXLCDM]+|\d{1,3})\.\s+[А-ЯЁA-Z«"„].*|\*\s*\*\s*\*)$/i;
 
   const res = [];
@@ -144,7 +136,6 @@ function splitImportedIntoChapters() {
   let buf = [];
 
   sourceText.split(/\r?\n/).forEach(line => {
-    // Убираем BOM, неразрывные и нулевые пробелы в начале и конце
     const cleanLine = line.replace(/[\uFEFF\u200B-\u200D\u00A0]/g, ' ').trim();
     if (cleanLine && cleanLine.length <= 120 && headingRe.test(cleanLine)) {
       const bodyText = buf.join('\n').trim();
@@ -163,24 +154,30 @@ function splitImportedIntoChapters() {
     res.push({ title, content: tailText, collapsed: true });
   }
 
-  if (res.length > 1) {
-    res[0].collapsed = false;
-    chaptersList = res;
-    renderChaptersEditor();
-    alert(`Готово! Разбито на глав: ${res.length}`);
+  if (res.length > 1) return res;
+  if (sourceText.length > 22000) {
+    const chunks = splitByChunksFallback(sourceText);
+    if (chunks.length > 1) return chunks;
+  }
+  return null;
+}
+
+function splitImportedIntoChapters(silent = false) {
+  syncChapters();
+  const sourceText = loadedFileText || chaptersList.map(c => c.content).join('\n\n');
+  if (!sourceText || !sourceText.trim()) {
+    if (!silent) alert('Сначала загрузи файл или вставь текст книги.');
     return;
   }
 
-  if (confirm('Явные заголовки глав в тексте не найдены. Разбить книгу на равные части по ~15 000 символов?')) {
-    const chunks = splitByChunksFallback(sourceText);
-    if (chunks.length > 1) {
-      chunks[0].collapsed = false;
-      chaptersList = chunks;
-      renderChaptersEditor();
-      alert(`Книга разбита на частей: ${chunks.length}`);
-    } else {
-      alert('Текст слишком короткий для деления.');
-    }
+  const autoRes = autoSplitTextSmart(sourceText);
+  if (autoRes && autoRes.length > 1) {
+    autoRes[0].collapsed = false;
+    chaptersList = autoRes;
+    renderChaptersEditor();
+    if (!silent) alert(`Готово! Разбито на частей: ${autoRes.length}`);
+  } else if (!silent) {
+    alert('Текст слишком короткий для разбивки.');
   }
 }
 
@@ -194,20 +191,29 @@ async function handleBookFile(input) {
       suggestedAuthor,
       suggestedDesc,
       extractedChapters,
-      coverBlob
+      coverBlob,
+      suggestedGenre,
+      suggestedSubgenres,
+      suggestedAgeRating
     } = await parseBookFile(file);
 
     loadedFileText = text;
-    const chNote = extractedChapters && extractedChapters.length > 1
-      ? ` • ${extractedChapters.length} глав`
-      : '';
-    const covNote = coverBlob ? ' • обложка найдена' : '';
-    $('fileLoadedInfo').textContent = `📄 ${text.length.toLocaleString('ru-RU')} симв.${chNote}${covNote}`;
-    $('fileLoadedBadge').classList.remove('hidden');
 
     if (!$('bTitle').value && suggestedTitle) $('bTitle').value = suggestedTitle;
     if (!$('bAuthor').value && suggestedAuthor) $('bAuthor').value = suggestedAuthor;
     if (!$('bDesc').value && suggestedDesc) $('bDesc').value = suggestedDesc;
+
+    if (suggestedGenre && $('bGenre') && !$('bGenre').value && GENRES_MAP[suggestedGenre]) {
+      $('bGenre').value = suggestedGenre;
+      if (Array.isArray(suggestedSubgenres) && suggestedSubgenres.length) {
+        selectedSubgenres = suggestedSubgenres.slice(0, 5);
+      }
+      if (typeof renderSubgenres === 'function') renderSubgenres();
+    }
+
+    if (suggestedAgeRating && typeof setAgeRating === 'function') {
+      setAgeRating(suggestedAgeRating);
+    }
 
     if (coverBlob && $('bCover') && !$('bCover').files.length) {
       try {
@@ -224,11 +230,23 @@ async function handleBookFile(input) {
       if (extractedChapters && extractedChapters.length > 1) {
         extractedChapters[0].collapsed = false;
         chaptersList = extractedChapters;
+        renderChaptersEditor();
       } else {
-        chaptersList[0].content = text;
+        const smartChapters = autoSplitTextSmart(text);
+        if (smartChapters && smartChapters.length > 1) {
+          smartChapters[0].collapsed = false;
+          chaptersList = smartChapters;
+        } else {
+          chaptersList[0].content = text;
+        }
+        renderChaptersEditor();
       }
-      renderChaptersEditor();
     }
+
+    const tagsBadge = suggestedGenre ? ` • ${suggestedGenre}${suggestedAgeRating ? ' (' + suggestedAgeRating + ')' : ''}` : '';
+    const chBadge = chaptersList.length > 1 ? ` • ${chaptersList.length} гл.` : '';
+    $('fileLoadedInfo').textContent = `📄 ${text.length.toLocaleString('ru-RU')} симв.${chBadge}${tagsBadge}`;
+    $('fileLoadedBadge').classList.remove('hidden');
   } catch (e) {
     alert(e.message);
   }
