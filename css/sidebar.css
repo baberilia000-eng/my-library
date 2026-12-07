@@ -103,7 +103,7 @@
   flex-direction: column;
   gap: 6px;
   flex: 1 0 auto;
-  min-height: calc(100dvh - 68px);
+  min-height: calc(100dvh - 155px);
 }
 
 .nav-item {
