@@ -98,13 +98,11 @@ def main():
         print(f"Публикуем книгу: {book.get('title')} (ID: {book_id})")
 
         text = build_post_text(book)
-        book_link = SITE_URL + "/books/" + str(book_id) + ".html"
 
         vk_api("wall.post", {
             "owner_id": VK_GROUP_ID,
             "from_group": 1,
-            "message": text,
-            "attachments": book_link
+            "message": text
         })
 
         posted_ids.add(book_id)
