@@ -1,4 +1,5 @@
 let isZenMode = false;
+let saveProgressTimer = null;
 const getProgressKey = id => 'libhub_progress_' + id;
 const getSavedProgress = id => {
   try {
@@ -8,7 +9,20 @@ const getSavedProgress = id => {
   }
 };
 
-function saveReadingProgress() {
+function flushReadingProgressToStorage(percent, scrollTop) {
+  if (!currentReaderBook || !currentChapters.length) return;
+  try {
+    localStorage.setItem(getProgressKey(currentReaderBook.id), JSON.stringify({
+      chapterIdx: currentChapterIdx,
+      chapterTitle: currentChapters[currentChapterIdx]?.title || `Глава ${currentChapterIdx + 1}`,
+      scrollTop,
+      percent,
+      updatedAt: Date.now()
+    }));
+  } catch (_) {}
+}
+
+function saveReadingProgress(immediate = false) {
   if (!currentReaderBook || !currentChapters.length) return;
   const wrap = document.querySelector('.reader-content-wrap');
   if (!wrap) return;
@@ -16,13 +30,16 @@ function saveReadingProgress() {
   const percent = Math.min(100, Math.round(((currentChapterIdx + ratio) / currentChapters.length) * 100));
   const bar = document.getElementById('readerProgressBar');
   if (bar) bar.style.width = percent + '%';
-  localStorage.setItem(getProgressKey(currentReaderBook.id), JSON.stringify({
-    chapterIdx: currentChapterIdx,
-    chapterTitle: currentChapters[currentChapterIdx]?.title || `Глава ${currentChapterIdx + 1}`,
-    scrollTop: wrap.scrollTop,
-    percent,
-    updatedAt: Date.now()
-  }));
+
+  const currentScroll = wrap.scrollTop;
+  clearTimeout(saveProgressTimer);
+  if (immediate) {
+    flushReadingProgressToStorage(percent, currentScroll);
+  } else {
+    saveProgressTimer = setTimeout(() => {
+      flushReadingProgressToStorage(percent, currentScroll);
+    }, 450);
+  }
 }
 
 function toggleZenMode(forceState) {
@@ -83,7 +100,7 @@ function ensureReaderProgressUI() {
   const wrap = document.querySelector('.reader-content-wrap');
   if (wrap && !wrap.dataset.progressBound) {
     wrap.dataset.progressBound = '1';
-    wrap.addEventListener('scroll', saveReadingProgress, { passive: true });
+    wrap.addEventListener('scroll', () => saveReadingProgress(false), { passive: true });
   }
 }
 
