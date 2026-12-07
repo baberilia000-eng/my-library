@@ -88,6 +88,12 @@ body:has(.reader-overlay.open) {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reader-toc-list::-webkit-scrollbar {
+  display: none;
 }
 
 .toc-item {
@@ -124,6 +130,12 @@ body:has(.reader-overlay.open) {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 24px 16px 60px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.reader-content-wrap::-webkit-scrollbar {
+  display: none;
 }
 
 .reader-text {
