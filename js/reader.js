@@ -3,11 +3,11 @@ const textCache = {};
 
 function toFastCdnUrl(url) {
   if (!url) return '';
-  const rawPrefix = 'https://' + 'https://githubusercontent.com' + '/';
+  const rawPrefix = 'https://' + 'raw.' + 'githubusercontent.com' + '/';
   if (!url.startsWith(rawPrefix)) return url;
   const parts = url.slice(rawPrefix.length).split('/');
   if (parts.length < 4) return url;
-  const cdnBase = 'https://' + 'cdn.jsdelivr.net' + '/gh/';
+  const cdnBase = 'https://' + 'cdn.' + 'jsdelivr.net' + '/gh/';
   return cdnBase + parts[0] + '/' + parts[1] + '@' + parts[2] + '/' + parts.slice(3).join('/');
 }
 
@@ -104,7 +104,7 @@ function renderChapter(index, targetScrollTop = 0) {
     tocBtn.classList.add('hidden');
     navBar.classList.add('hidden');
   }
-  saveReadingProgress();
+  saveReadingProgress(true);
 }
 
 function switchChapter(delta) {
@@ -131,7 +131,7 @@ function toggleTocDrawer() { document.getElementById('readerTocPanel').classList
 
 function closeReader() {
   toggleZenMode(false);
-  saveReadingProgress();
+  saveReadingProgress(true);
   document.getElementById('readerOverlay').classList.remove('open');
   document.getElementById('readerTocPanel').classList.add('hidden');
   const toast = document.getElementById('readerResumeToast');
@@ -142,7 +142,7 @@ function closeReader() {
 function changeFontSize(delta) {
   fontSize = Math.min(28, Math.max(14, fontSize + delta));
   document.getElementById('readerBody').style.fontSize = fontSize + 'px';
-  saveReadingProgress();
+  saveReadingProgress(true);
 }
 
 function toggleTheme() { document.getElementById('readerOverlay').classList.toggle('sepia'); }
