@@ -6,8 +6,8 @@ import time
 import urllib.request
 import urllib.parse
 
-VK_TOKEN = os.environ.get("VK_TOKEN")
-VK_GROUP_ID = os.environ.get("VK_GROUP_ID")
+VK_TOKEN = (os.environ.get("VK_TOKEN") or "").strip()
+VK_GROUP_ID = (os.environ.get("VK_GROUP_ID") or "").strip()
 SITE_URL = "https://" + "libhub-books" + "." + "duckdns" + "." + "org"
 VK_API_URL = "https://" + "api" + "." + "vk" + "." + "com" + "/method/"
 BOOKS_FILE = "books.json"
@@ -23,52 +23,6 @@ def vk_api(method, params):
         if "error" in res:
             raise RuntimeError(f"Ошибка VK API ({method}): {res['error']}")
         return res["response"]
-
-def upload_cover(book_id, cover_url):
-    img_data = None
-    local_path = os.path.join("storage_repo", "covers", f"{book_id}.jpg")
-    
-    if os.path.exists(local_path):
-        with open(local_path, "rb") as f:
-            img_data = f.read()
-    elif cover_url:
-        try:
-            with urllib.request.urlopen(cover_url, timeout=30) as resp:
-                img_data = resp.read()
-        except Exception as e:
-            print(f"Не удалось скачать обложку по ссылке: {e}")
-
-    if not img_data:
-        return None
-
-    try:
-        group_id_pos = str(abs(int(VK_GROUP_ID)))
-        upload_server = vk_api("photos.getWallUploadServer", {"group_id": group_id_pos})
-        upload_url = upload_server["upload_url"]
-
-        boundary = "----LibhubBoundary7MA4YWxkTrZu0gW"
-        body = (
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="photo"; filename="cover.jpg"\r\n'
-            f"Content-Type: image/jpeg\r\n\r\n"
-        ).encode("utf-8") + img_data + f"\r\n--{boundary}--\r\n".encode("utf-8")
-
-        req = urllib.request.Request(upload_url, data=body)
-        req.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            upload_res = json.loads(resp.read().decode("utf-8"))
-
-        saved = vk_api("photos.saveWallPhoto", {
-            "group_id": group_id_pos,
-            "photo": upload_res["photo"],
-            "server": upload_res["server"],
-            "hash": upload_res["hash"]
-        })
-        photo_obj = saved[0]
-        return f"photo{photo_obj['owner_id']}_{photo_obj['id']}"
-    except Exception as e:
-        print(f"Не удалось загрузить обложку в ВК: {e}")
-        return None
 
 def clean_description(raw_desc):
     if not raw_desc:
@@ -145,17 +99,12 @@ def main():
 
         text = build_post_text(book)
         book_link = SITE_URL + "/books/" + str(book_id) + ".html"
-        photo_attach = upload_cover(book_id, book.get("cover"))
-
-        attachments = [book_link]
-        if photo_attach:
-            attachments.insert(0, photo_attach)
 
         vk_api("wall.post", {
             "owner_id": VK_GROUP_ID,
             "from_group": 1,
             "message": text,
-            "attachments": ",".join(attachments)
+            "attachments": book_link
         })
 
         posted_ids.add(book_id)
