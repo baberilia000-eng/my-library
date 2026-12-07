@@ -23,8 +23,8 @@ jobs:
           git commit -m "Update SEO" || exit 0
           git push
 
-      - name: Ждём обновления сайта (45 сек)
-        run: sleep 45
+      - name: Ждём обновления сайта (130 сек)
+        run: sleep 200
 
       - name: Публикуем новые книги в ВК с обложкой
         env:
