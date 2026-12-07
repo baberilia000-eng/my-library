@@ -95,16 +95,45 @@ async function handleBookFile(input) {
   const file = input.files[0];
   if (!file) return;
   try {
-    const { text, suggestedTitle, suggestedAuthor, suggestedDesc } = await parseBookFile(file);
+    const {
+      text,
+      suggestedTitle,
+      suggestedAuthor,
+      suggestedDesc,
+      extractedChapters,
+      coverBlob
+    } = await parseBookFile(file);
+
     loadedFileText = text;
-    $('fileLoadedInfo').textContent = `📄 ${text.length.toLocaleString('ru-RU')} симв.`;
+    const chNote = extractedChapters && extractedChapters.length > 1
+      ? ` • ${extractedChapters.length} глав`
+      : '';
+    const covNote = coverBlob ? ' • обложка найдена' : '';
+    $('fileLoadedInfo').textContent = `📄 ${text.length.toLocaleString('ru-RU')} симв.${chNote}${covNote}`;
     $('fileLoadedBadge').classList.remove('hidden');
+
     if (!$('bTitle').value && suggestedTitle) $('bTitle').value = suggestedTitle;
     if (!$('bAuthor').value && suggestedAuthor) $('bAuthor').value = suggestedAuthor;
     if (!$('bDesc').value && suggestedDesc) $('bDesc').value = suggestedDesc;
+
+    // Автоматически подставляем обложку из FB2, если своя ещё не выбрана
+    if (coverBlob && $('bCover') && !$('bCover').files.length) {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(new File([coverBlob], 'fb2_cover.jpg', { type: coverBlob.type || 'image/jpeg' }));
+        $('bCover').files = dt.files;
+      } catch (_) {}
+    }
+
     syncChapters();
-    if (chaptersList.length === 1 && !chaptersList[0].content.trim()) {
-      chaptersList[0].content = text;
+    const isEditorEmpty = chaptersList.length === 1 && !chaptersList[0].content.trim();
+    if (isEditorEmpty) {
+      if (extractedChapters && extractedChapters.length) {
+        extractedChapters[0].collapsed = false;
+        chaptersList = extractedChapters;
+      } else {
+        chaptersList[0].content = text;
+      }
       renderChaptersEditor();
     }
   } catch (e) {
