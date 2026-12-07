@@ -103,31 +103,84 @@ const moveCh = (i, d) => {
   renderChaptersEditor();
 };
 
-function splitImportedIntoChapters() {
-  if (!loadedFileText) return;
-  const re = /^(?:(?:глава|часть|пролог|эпилог|акт|книга|том|chapter|part)(?:[\s:.—–-]|$).*|[IVXLCDM]+(?:\.\s+.*|\.)?|\*\s*\*\s*\*)$/i;
+function splitByChunksFallback(sourceText) {
+  const CHUNK_SIZE = 15000;
+  const paragraphs = sourceText.split(/\n\s*\n/);
   const res = [];
-  let title = 'Начало', buf = [];
+  let buf = [];
+  let len = 0;
 
-  loadedFileText.split(/\r?\n/).forEach(line => {
-    const t = line.replace(/\u00A0/g, ' ').trim();
-    if (t && t.length <= 100 && re.test(t)) {
-      if (buf.join('\n').trim()) res.push({ title, content: buf.join('\n').trim(), collapsed: true });
-      title = /^\*\s*\*\s*\*$/.test(t) ? `Глава ${res.length + 1}` : t;
+  for (const p of paragraphs) {
+    const clean = p.trim();
+    if (!clean) continue;
+    if (len > 0 && len + clean.length > CHUNK_SIZE) {
+      res.push({ title: `Часть ${res.length + 1}`, content: buf.join('\n\n'), collapsed: true });
+      buf = [clean];
+      len = clean.length;
+    } else {
+      buf.push(clean);
+      len += clean.length;
+    }
+  }
+  if (buf.length) {
+    res.push({ title: `Часть ${res.length + 1}`, content: buf.join('\n\n'), collapsed: true });
+  }
+  return res;
+}
+
+function splitImportedIntoChapters() {
+  syncChapters();
+  const sourceText = loadedFileText || chaptersList.map(c => c.content).join('\n\n');
+  if (!sourceText || !sourceText.trim()) {
+    alert('Сначала загрузи файл или вставь текст книги.');
+    return;
+  }
+
+  // Ловим: "Глава 1. На берегу лета", "Глава 1", "Часть I", "Пролог", "Эпилог", "1. Название", "***"
+  const headingRe = /^(?:(?:глава|часть|пролог|эпилог|акт|книга|том|интерлюдия|предисловие|послесловие|chapter|part|prologue|epilogue)(?:[\s:.,—–-]|$).*|(?:[IVXLCDM]+|\d{1,3})\.\s+[А-ЯЁA-Z«"„].*|\*\s*\*\s*\*)$/i;
+
+  const res = [];
+  let title = 'Начало';
+  let buf = [];
+
+  sourceText.split(/\r?\n/).forEach(line => {
+    // Убираем BOM, неразрывные и нулевые пробелы в начале и конце
+    const cleanLine = line.replace(/[\uFEFF\u200B-\u200D\u00A0]/g, ' ').trim();
+    if (cleanLine && cleanLine.length <= 120 && headingRe.test(cleanLine)) {
+      const bodyText = buf.join('\n').trim();
+      if (bodyText) {
+        res.push({ title, content: bodyText, collapsed: true });
+      }
+      title = /^\*\s*\*\s*\*$/.test(cleanLine) ? `Глава ${res.length + 1}` : cleanLine;
       buf = [];
     } else {
       buf.push(line);
     }
   });
-  if (buf.join('\n').trim()) res.push({ title, content: buf.join('\n').trim(), collapsed: true });
+
+  const tailText = buf.join('\n').trim();
+  if (tailText) {
+    res.push({ title, content: tailText, collapsed: true });
+  }
 
   if (res.length > 1) {
     res[0].collapsed = false;
     chaptersList = res;
     renderChaptersEditor();
-    alert(`Разбито на глав: ${res.length}`);
-  } else {
-    alert('Заголовки глав не найдены.');
+    alert(`Готово! Разбито на глав: ${res.length}`);
+    return;
+  }
+
+  if (confirm('Явные заголовки глав в тексте не найдены. Разбить книгу на равные части по ~15 000 символов?')) {
+    const chunks = splitByChunksFallback(sourceText);
+    if (chunks.length > 1) {
+      chunks[0].collapsed = false;
+      chaptersList = chunks;
+      renderChaptersEditor();
+      alert(`Книга разбита на частей: ${chunks.length}`);
+    } else {
+      alert('Текст слишком короткий для деления.');
+    }
   }
 }
 
@@ -168,7 +221,7 @@ async function handleBookFile(input) {
     syncChapters();
     const isEditorEmpty = chaptersList.length === 1 && !chaptersList[0].content.trim();
     if (isEditorEmpty) {
-      if (extractedChapters && extractedChapters.length) {
+      if (extractedChapters && extractedChapters.length > 1) {
         extractedChapters[0].collapsed = false;
         chaptersList = extractedChapters;
       } else {
