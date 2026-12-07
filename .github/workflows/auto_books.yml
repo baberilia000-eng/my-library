@@ -39,7 +39,7 @@ jobs:
         run: |
           cd storage_repo
           git config user.name "LIBHUB Bot"
-          git config user.email "bot@https://github.com"
+          git config user.email "bot@github.com"
           git add .
           git commit -m "Bot: добавлены новые книги" || exit 0
           git push
