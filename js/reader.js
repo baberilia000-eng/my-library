@@ -104,6 +104,10 @@ function renderChapter(index, targetScrollTop = 0) {
     tocBtn.classList.add('hidden');
     navBar.classList.add('hidden');
   }
+
+  if (typeof stopVoiceReader === 'function') stopVoiceReader();
+  if (typeof initVoiceReaderUI === 'function') initVoiceReaderUI();
+
   saveReadingProgress(true);
 }
 
@@ -130,6 +134,7 @@ function buildTocList() {
 function toggleTocDrawer() { document.getElementById('readerTocPanel').classList.toggle('hidden'); }
 
 function closeReader() {
+  if (typeof stopVoiceReader === 'function') stopVoiceReader();
   toggleZenMode(false);
   saveReadingProgress(true);
   document.getElementById('readerOverlay').classList.remove('open');
