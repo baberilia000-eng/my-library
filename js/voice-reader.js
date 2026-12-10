@@ -1,8 +1,77 @@
 (function () {
-  const TRANSFORMERS_ESM = 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/+esm';
-  const MODEL_ID = 'Xenova/mms-tts-rus';
+  const RU_VOICES = [
+    { id: 'ru_RU-dmitri-medium', label: 'Дмитрий (Быстрый 60 МБ)' },
+    { id: 'ru_RU-irina-medium', label: 'Ирина (Быстрая 60 МБ)' },
+    { id: 'ru_RU-ruslan-medium', label: 'Руслан (Быстрый 60 МБ)' },
+    { id: 'ru_RU-denis-medium', label: 'Денис (Быстрый 60 МБ)' }
+  ];
 
-  let synthesizerPromise = null;
+  // Код фонового потока (Web Worker), чтобы интерфейс вообще не лагал
+  const WORKER_CODE = `
+    let tts = null;
+    const cachedVoices = new Set();
+
+    async function initEngine() {
+      if (tts) return tts;
+      self.postMessage({ type: 'status', text: 'Запуск фонового движка Piper...' });
+      tts = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm');
+      return tts;
+    }
+
+    self.onmessage = async function(e) {
+      const { reqId, action, text, voiceId } = e.data;
+      try {
+        const engine = await initEngine();
+
+        if (!cachedVoices.has(voiceId) && typeof engine.stored === 'function') {
+          try {
+            const list = await engine.stored();
+            if (Array.isArray(list) && list.includes(voiceId)) {
+              cachedVoices.add(voiceId);
+            }
+          } catch (_) {}
+        }
+
+        if (action === 'preload') {
+          if (!cachedVoices.has(voiceId) && typeof engine.download === 'function') {
+            await engine.download(voiceId, (p) => {
+              if (p && p.total > 0) {
+                const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
+                self.postMessage({ type: 'status', text: 'Скачивание голоса: ' + pct + '% (1 раз в кэш)...' });
+              }
+            });
+            cachedVoices.add(voiceId);
+          }
+          self.postMessage({ type: 'ready', reqId });
+          return;
+        }
+
+        if (action === 'speak') {
+          const blob = await engine.predict({ text, voiceId }, (p) => {
+            if (cachedVoices.has(voiceId)) return;
+            if (p && p.total > 0) {
+              const pct = Math.min(100, Math.round((p.loaded / p.total) * 100));
+              self.postMessage({ type: 'status', text: 'Скачивание голоса: ' + pct + '%...' });
+            }
+          });
+          cachedVoices.add(voiceId);
+          const buffer = await blob.arrayBuffer();
+          self.postMessage({ type: 'audio', reqId, buffer }, [buffer]);
+        }
+      } catch (err) {
+        self.postMessage({
+          type: 'error',
+          reqId,
+          message: (err && (err.message || String(err))) || 'Ошибка Web Worker'
+        });
+      }
+    };
+  `;
+
+  let worker = null;
+  let reqCounter = 0;
+  const pendingReqs = new Map();
+
   let isSpeaking = false;
   let isPaused = false;
   let paragraphsData = [];
@@ -12,6 +81,7 @@
   let prefetchedPromise = null;
   let prefetchedKey = '';
   let speechRate = parseFloat(localStorage.getItem('libhub_voice_rate') || '1.0');
+  let selectedVoiceId = localStorage.getItem('libhub_piper_voice') || RU_VOICES[0].id;
   let runSessionId = 0;
 
   function setStatusText(msg) {
@@ -26,73 +96,46 @@
     }
   }
 
-  async function getSynthesizer() {
-    if (synthesizerPromise) return synthesizerPromise;
-    synthesizerPromise = (async () => {
-      setStatusText('Загружаем нейросеть в браузер...');
-      const T = await import(TRANSFORMERS_ESM);
+  function getWorker() {
+    if (worker) return worker;
+    const blob = new Blob([WORKER_CODE], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    worker = new Worker(url, { type: 'module' });
 
-      T.env.allowLocalModels = false;
-      T.env.useBrowserCache = true;
-      if (T.env.backends && T.env.backends.onnx && T.env.backends.onnx.wasm) {
-        T.env.backends.onnx.wasm.numThreads = 1;
-        T.env.backends.onnx.wasm.proxy = false;
+    worker.onmessage = (e) => {
+      const data = e.data || {};
+      if (data.type === 'status') {
+        setStatusText(data.text);
+        return;
       }
+      const entry = pendingReqs.get(data.reqId);
+      if (!entry) return;
+      pendingReqs.delete(data.reqId);
 
-      const pipe = await T.pipeline('text-to-speech', MODEL_ID, {
-        progress_callback: (info) => {
-          if (!info) return;
-          if (info.status === 'progress' && info.total > 0) {
-            const pct = Math.min(100, Math.round((info.loaded / info.total) * 100));
-            setStatusText(`Скачиваем нейросеть: ${pct}% (1 раз в кэш)...`);
-          } else if (info.status === 'initiate') {
-            setStatusText('Подготовка файлов нейросети...');
-          }
-        }
-      });
-
-      return pipe;
-    })().catch((err) => {
-      synthesizerPromise = null;
-      throw err;
-    });
-
-    return synthesizerPromise;
-  }
-
-  function encodeWavBlob(float32Samples, sampleRate) {
-    const numSamples = float32Samples.length;
-    const buffer = new ArrayBuffer(44 + numSamples * 2);
-    const view = new DataView(buffer);
-
-    const writeString = (offset, str) => {
-      for (let i = 0; i < str.length; i++) {
-        view.setUint8(offset + i, str.charCodeAt(i));
+      if (data.type === 'error') {
+        entry.reject(new Error(data.message));
+      } else if (data.type === 'audio') {
+        entry.resolve(new Blob([data.buffer], { type: 'audio/wav' }));
+      } else {
+        entry.resolve(true);
       }
     };
 
-    writeString(0, 'RIFF');
-    view.setUint32(4, 36 + numSamples * 2, true);
-    writeString(8, 'WAVE');
-    writeString(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate * 2, true);
-    view.setUint16(32, 2, true);
-    view.setUint16(34, 16, true);
-    writeString(36, 'data');
-    view.setUint32(40, numSamples * 2, true);
+    worker.onerror = (err) => {
+      console.error('Worker crash:', err);
+      setStatusText('Сбой фонового потока: ' + (err.message || 'ошибка'));
+    };
 
-    let offset = 44;
-    for (let i = 0; i < numSamples; i++) {
-      const s = Math.max(-1, Math.min(1, float32Samples[i]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-      offset += 2;
-    }
+    return worker;
+  }
 
-    return new Blob([buffer], { type: 'audio/wav' });
+  function callWorker(payload) {
+    const w = getWorker();
+    const reqId = ++reqCounter;
+    return new Promise((resolve, reject) => {
+      pendingReqs.set(reqId, { resolve, reject });
+      w.postMessage({ reqId, ...payload });
+    });
   }
 
   function splitIntoSentences(text) {
@@ -165,7 +208,7 @@
     });
   }
 
-  function sanitizeText(text) {
+  function sanitizeForPiper(text) {
     return text
       .replace(/^[—–\-]+\s*/, '')
       .replace(/[«»"„“”]/g, '')
@@ -174,14 +217,12 @@
       .trim();
   }
 
-  async function synthesizeSentence(pipe, text) {
-    const cleanText = sanitizeText(text);
+  function requestSentenceAudio(text, voiceId) {
+    const cleanText = sanitizeForPiper(text);
     if (!cleanText || !/[а-яА-ЯёЁa-zA-Z0-9]/.test(cleanText)) {
-      return null;
+      return Promise.resolve(null);
     }
-    const out = await pipe(cleanText);
-    if (!out || !out.audio) return null;
-    return encodeWavBlob(out.audio, out.sampling_rate || 16000);
+    return callWorker({ action: 'speak', text: cleanText, voiceId });
   }
 
   function getNextPointer(pIdx, sIdx) {
@@ -198,7 +239,7 @@
 
   async function playLoop(session) {
     try {
-      const pipe = await getSynthesizer();
+      await callWorker({ action: 'preload', voiceId: selectedVoiceId });
       if (session !== runSessionId || !isSpeaking) return;
 
       while (session === runSessionId && isSpeaking) {
@@ -234,7 +275,7 @@
           highlightParagraph(currentParaIdx);
         }
 
-        const key = `${currentParaIdx}:${currentSentenceIdx}`;
+        const key = `${selectedVoiceId}:${currentParaIdx}:${currentSentenceIdx}`;
         const sentenceText = para.sentences[currentSentenceIdx];
         let wavBlob = null;
 
@@ -243,19 +284,19 @@
           prefetchedPromise = null;
           prefetchedKey = '';
         } else {
-          setStatusText('Нейросеть озвучивает фразу...');
-          wavBlob = await synthesizeSentence(pipe, sentenceText);
+          wavBlob = await requestSentenceAudio(sentenceText, selectedVoiceId);
         }
 
         setStatusText('');
         if (session !== runSessionId || !isSpeaking) return;
 
+        // Заранее генерируем следующую фразу в фоне без тормозов
         const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
         if (nextPtr) {
-          const nextKey = `${nextPtr.pIdx}:${nextPtr.sIdx}`;
+          const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
           const nextText = paragraphsData[nextPtr.pIdx].sentences[nextPtr.sIdx];
           prefetchedKey = nextKey;
-          prefetchedPromise = synthesizeSentence(pipe, nextText).catch(() => null);
+          prefetchedPromise = requestSentenceAudio(nextText, selectedVoiceId).catch(() => null);
         }
 
         if (wavBlob && wavBlob.size > 44) {
@@ -283,15 +324,15 @@
         if (currentSentenceIdx >= para.sentences.length) {
           currentParaIdx++;
           currentSentenceIdx = 0;
-          await new Promise(r => setTimeout(r, 240));
+          await new Promise(r => setTimeout(r, 220));
         } else {
-          await new Promise(r => setTimeout(r, 90));
+          await new Promise(r => setTimeout(r, 80));
         }
       }
     } catch (err) {
-      console.error('Transformers TTS error:', err);
+      console.error('Piper Worker error:', err);
       const errMsg = (err && (err.message || String(err))) || 'сбой';
-      setStatusText('Ошибка нейросети: ' + errMsg.slice(0, 80));
+      setStatusText('Ошибка Piper: ' + errMsg.slice(0, 85));
       isSpeaking = false;
       isPaused = false;
       updatePlayerUI();
@@ -383,7 +424,7 @@
       btn.id = 'voiceToggleBtn';
       btn.type = 'button';
       btn.textContent = '🎧 Слушать';
-      btn.title = 'Нейросетевая озвучка';
+      btn.title = 'Быстрая нейросеть Piper';
       btn.onclick = () => window.toggleVoiceReader();
       controls.insertBefore(btn, controls.firstChild);
     }
@@ -404,7 +445,7 @@
           <option value="1.3">1.3x</option>
           <option value="1.5">1.5x</option>
         </select>
-        <span style="background:#0f172a;color:#93c5fd;border:1px solid #334155;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;">🎙 Нейросеть AI</span>
+        <select id="voiceSelectDropdown" title="Голос Piper (60 МБ)" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:12px;max-width:175px;"></select>
         <button type="button" onclick="stopVoiceReader()" title="Закрыть плеер" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;">✕</button>
       `;
       overlay.appendChild(bar);
@@ -415,6 +456,27 @@
         speechRate = parseFloat(speedSel.value) || 1.0;
         localStorage.setItem('libhub_voice_rate', String(speechRate));
         if (currentAudio) currentAudio.playbackRate = speechRate;
+      };
+
+      const voiceSel = document.getElementById('voiceSelectDropdown');
+      RU_VOICES.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.label;
+        if (v.id === selectedVoiceId) opt.selected = true;
+        voiceSel.appendChild(opt);
+      });
+      voiceSel.onchange = () => {
+        selectedVoiceId = voiceSel.value;
+        localStorage.setItem('libhub_piper_voice', selectedVoiceId);
+        prefetchedPromise = null;
+        prefetchedKey = '';
+        if (isSpeaking && !isPaused) {
+          stopVoiceInternal(false);
+          isSpeaking = true;
+          updatePlayerUI();
+          playLoop(++runSessionId);
+        }
       };
     }
 
