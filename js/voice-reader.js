@@ -1,5 +1,6 @@
 (function () {
   const PIPER_CDN = 'https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm';
+  const ONNX_SCRIPT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js';
   const ONNX_WASM_DIR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
   const RU_VOICES = [
     { id: 'ru_RU-dmitri-medium', label: 'Дмитрий (Нейросеть)' },
@@ -22,20 +23,35 @@
   let runSessionId = 0;
   const cachedInMemoryVoices = new Set();
 
+  function loadOnnxScript() {
+    if (window.ort) return Promise.resolve(window.ort);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = ONNX_SCRIPT;
+      s.onload = () => resolve(window.ort);
+      s.onerror = () => reject(new Error('Не удалось загрузить ort.min.js'));
+      document.head.appendChild(s);
+    });
+  }
+
   async function ensurePiperLoaded(onStatus) {
     if (ttsModule) return ttsModule;
     if (onStatus) onStatus('Загружаем движок нейросети...');
+
+    const ort = await loadOnnxScript();
+    if (ort && ort.env && ort.env.wasm) {
+      ort.env.wasm.wasmPaths = ONNX_WASM_DIR;
+      ort.env.wasm.numThreads = 1;
+      ort.env.wasm.proxy = false;
+    }
+
     ttsModule = await import(PIPER_CDN);
 
-    // Жёстко направляем ONNX Runtime на быстрый CDN jsDelivr, чтобы не искал локальные .wasm файлы
     try {
       if (ttsModule.ort && ttsModule.ort.env && ttsModule.ort.env.wasm) {
         ttsModule.ort.env.wasm.wasmPaths = ONNX_WASM_DIR;
         ttsModule.ort.env.wasm.numThreads = 1;
-      }
-      if (window.ort && window.ort.env && window.ort.env.wasm) {
-        window.ort.env.wasm.wasmPaths = ONNX_WASM_DIR;
-        window.ort.env.wasm.numThreads = 1;
+        ttsModule.ort.env.wasm.proxy = false;
       }
     } catch (_) {}
 
@@ -273,7 +289,7 @@
     } catch (err) {
       console.error('Piper TTS exact error:', err);
       const errMsg = (err && (err.message || String(err))) || 'неизвестный сбой';
-      setStatusText('Сбой Piper: ' + errMsg.slice(0, 75));
+      setStatusText('Сбой Piper: ' + errMsg.slice(0, 85));
       isSpeaking = false;
       isPaused = false;
       updatePlayerUI();
