@@ -1,10 +1,10 @@
 (function () {
   const PIPER_CDN = 'https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm';
   const RU_VOICES = [
-    { id: 'ru_RU-dmitri-medium', label: 'Дмитрий (Нейросеть HD)' },
-    { id: 'ru_RU-irina-medium', label: 'Ирина (Нейросеть HD)' },
-    { id: 'ru_RU-ruslan-medium', label: 'Руслан (Нейросеть HD)' },
-    { id: 'ru_RU-denis-medium', label: 'Денис (Нейросеть HD)' }
+    { id: 'ru_RU-dmitri-medium', label: 'Дмитрий (Нейросеть)' },
+    { id: 'ru_RU-irina-medium', label: 'Ирина (Нейросеть)' },
+    { id: 'ru_RU-ruslan-medium', label: 'Руслан (Нейросеть)' },
+    { id: 'ru_RU-denis-medium', label: 'Денис (Нейросеть)' }
   ];
 
   let ttsModule = null;
@@ -19,10 +19,11 @@
   let speechRate = parseFloat(localStorage.getItem('libhub_voice_rate') || '1.0');
   let selectedVoiceId = localStorage.getItem('libhub_piper_voice') || RU_VOICES[0].id;
   let runSessionId = 0;
+  const cachedInMemoryVoices = new Set();
 
   async function ensurePiperLoaded(onStatus) {
     if (ttsModule) return ttsModule;
-    if (onStatus) onStatus('Загружаем движок нейросети...');
+    if (onStatus) onStatus('Загружаем нейросеть в память...');
     ttsModule = await import(PIPER_CDN);
     return ttsModule;
   }
@@ -93,6 +94,7 @@
     paragraphsData.forEach((item, i) => {
       if (i === idx) {
         item.el.style.background = 'rgba(59, 130, 246, 0.18)';
+        item.el.elStyleBackup = item.el.style.boxShadow;
         item.el.style.boxShadow = 'inset 3px 0 0 #3b82f6';
         item.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
@@ -109,22 +111,64 @@
     });
   }
 
-  function synthesizeSentence(tts, text, voiceId, showDownloadProgress) {
-    const cleanText = text.replace(/^[—–\-]\s*/, '').trim();
-    if (!cleanText) return Promise.resolve(null);
+  async function isVoiceReady(tts, voiceId) {
+    if (cachedInMemoryVoices.has(voiceId)) return true;
+    try {
+      const stored = await tts.stored();
+      if (Array.isArray(stored) && stored.includes(voiceId)) {
+        cachedInMemoryVoices.add(voiceId);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function ensureVoiceModelDownloaded(tts, voiceId) {
+    if (await isVoiceReady(tts, voiceId)) return true;
+
+    if (typeof tts.download === 'function') {
+      await tts.download(voiceId, (progress) => {
+        if (progress && progress.total > 0) {
+          const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
+          setStatusText(`Скачиваем модель голоса: ${pct}% (1 раз в память браузера)...`);
+        } else {
+          setStatusText('Скачиваем модель голоса в кэш браузера...');
+        }
+      });
+      cachedInMemoryVoices.add(voiceId);
+      return true;
+    }
+    return false;
+  }
+
+  function sanitizeForPiper(text) {
+    return text
+      .replace(/^[—–\-]+\s*/, '')
+      .replace(/[«»"„“”]/g, '')
+      .replace(/…/g, '.')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function synthesizeSentence(tts, text, voiceId) {
+    const cleanText = sanitizeForPiper(text);
+    if (!cleanText || !/[а-яА-ЯёЁa-zA-Z0-9]/.test(cleanText)) {
+      return Promise.resolve(null);
+    }
 
     return tts.predict(
       { text: cleanText, voiceId },
       (progress) => {
-        if (!showDownloadProgress) return;
+        if (cachedInMemoryVoices.has(voiceId)) return;
         if (progress && progress.total > 0) {
           const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
-          setStatusText(`Скачиваем голос нейросети: ${pct}% (один раз в кэш)...`);
-        } else {
-          setStatusText('Загружаем нейросеть в браузер...');
+          setStatusText(`Скачиваем голос: ${pct}%...`);
         }
       }
-    );
+    ).then(blob => {
+      cachedInMemoryVoices.add(voiceId);
+      return blob;
+    });
   }
 
   function getNextPointer(pIdx, sIdx) {
@@ -144,11 +188,8 @@
       const tts = await ensurePiperLoaded(setStatusText);
       if (session !== runSessionId || !isSpeaking) return;
 
-      const stored = await tts.stored();
-      const isModelCached = Array.isArray(stored) && stored.includes(selectedVoiceId);
-      if (!isModelCached) {
-        setStatusText('Первая загрузка модели голоса (~45 МБ) в кэш браузера...');
-      }
+      await ensureVoiceModelDownloaded(tts, selectedVoiceId);
+      if (session !== runSessionId || !isSpeaking) return;
 
       while (session === runSessionId && isSpeaking) {
         if (isPaused) {
@@ -192,27 +233,22 @@
           prefetchedPromise = null;
           prefetchedKey = '';
         } else {
-          if (!isModelCached) {
-            setStatusText('Скачиваем модель голоса в кэш (1 раз)...');
-          } else {
-            setStatusText('Синтез речи...');
-          }
-          wavBlob = await synthesizeSentence(tts, sentenceText, selectedVoiceId, !isModelCached);
+          setStatusText('Синтезируем фразу...');
+          wavBlob = await synthesizeSentence(tts, sentenceText, selectedVoiceId);
         }
 
         setStatusText('');
         if (session !== runSessionId || !isSpeaking) return;
 
-        // Заранее генерируем следующее предложение в фоне, пока играет текущее
         const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
         if (nextPtr) {
           const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
           const nextText = paragraphsData[nextPtr.pIdx].sentences[nextPtr.sIdx];
           prefetchedKey = nextKey;
-          prefetchedPromise = synthesizeSentence(tts, nextText, selectedVoiceId, false).catch(() => null);
+          prefetchedPromise = synthesizeSentence(tts, nextText, selectedVoiceId).catch(() => null);
         }
 
-        if (wavBlob) {
+        if (wavBlob && wavBlob.size > 44) {
           const audioUrl = URL.createObjectURL(wavBlob);
           await new Promise((resolve) => {
             const audio = new Audio(audioUrl);
@@ -227,7 +263,10 @@
 
             audio.onended = cleanup;
             audio.onerror = cleanup;
-            audio.play().catch(cleanup);
+            audio.play().catch((err) => {
+              console.warn('Audio play blocked:', err);
+              cleanup();
+            });
           });
         }
 
@@ -237,14 +276,14 @@
         if (currentSentenceIdx >= para.sentences.length) {
           currentParaIdx++;
           currentSentenceIdx = 0;
-          await new Promise(r => setTimeout(r, 260));
+          await new Promise(r => setTimeout(r, 250));
         } else {
-          await new Promise(r => setTimeout(r, 110));
+          await new Promise(r => setTimeout(r, 100));
         }
       }
     } catch (err) {
       console.error('Piper TTS error:', err);
-      setStatusText('Ошибка загрузки нейросети (проверь интернет)');
+      setStatusText('Ошибка нейросети: ' + (err.message || 'сбой загрузки'));
       isSpeaking = false;
       isPaused = false;
       updatePlayerUI();
@@ -284,6 +323,12 @@
     if (bar) bar.style.display = 'flex';
 
     if (!isSpeaking && !isPaused) {
+      // Разблокируем аудиоконтекст браузера прямо по клику пользователя
+      try {
+        const unlock = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
+        unlock.play().catch(() => {});
+      } catch (_) {}
+
       isSpeaking = true;
       isPaused = false;
       updatePlayerUI();
