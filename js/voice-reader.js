@@ -6,15 +6,37 @@
     { id: 'ru_RU-denis-medium', label: 'Денис (Быстрый 60 МБ)' }
   ];
 
-  // Код фонового потока (Web Worker), чтобы интерфейс вообще не лагал
+  // Воркер грузит classic-скрипты и бинарный WASM с jsDelivr, полностью обходя динамический import() .mjs
   const WORKER_CODE = `
     let tts = null;
     const cachedVoices = new Set();
+    const WASM_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
 
     async function initEngine() {
       if (tts) return tts;
-      self.postMessage({ type: 'status', text: 'Запуск фонового движка Piper...' });
-      tts = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm');
+      self.postMessage({ type: 'status', text: 'Загрузка движка Piper...' });
+
+      // 1. Загружаем классический ONNX Runtime (без динамических .mjs импортов)
+      importScripts(WASM_BASE + 'ort.min.js');
+      if (self.ort && self.ort.env && self.ort.env.wasm) {
+        self.ort.env.wasm.numThreads = 1;
+        self.ort.env.wasm.proxy = false;
+        self.ort.env.wasm.wasmPaths = {
+          'ort-wasm.wasm': WASM_BASE + 'ort-wasm.wasm',
+          'ort-wasm-simd.wasm': WASM_BASE + 'ort-wasm-simd.wasm',
+          'ort-wasm-threaded.wasm': WASM_BASE + 'ort-wasm-threaded.wasm',
+          'ort-wasm-simd-threaded.wasm': WASM_BASE + 'ort-wasm-simd-threaded.wasm'
+        };
+      }
+
+      // 2. Подменяем import() внутри бандла piper-tts-web на уже загруженный self.ort
+      const res = await fetch('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-tts-web.js');
+      let bundleCode = await res.text();
+      bundleCode = bundleCode.replace(/import\s*\(\s*["']onnxruntime-web["']\s*\)/g, 'Promise.resolve(self.ort)');
+
+      const blobUrl = URL.createObjectURL(new Blob([bundleCode], { type: 'application/javascript' }));
+      tts = await import(blobUrl);
+      URL.revokeObjectURL(blobUrl);
       return tts;
     }
 
@@ -100,7 +122,7 @@
     if (worker) return worker;
     const blob = new Blob([WORKER_CODE], { type: 'application/javascript' });
     const url = URL.createObjectURL(blob);
-    worker = new Worker(url, { type: 'module' });
+    worker = new Worker(url);
 
     worker.onmessage = (e) => {
       const data = e.data || {};
@@ -290,7 +312,6 @@
         setStatusText('');
         if (session !== runSessionId || !isSpeaking) return;
 
-        // Заранее генерируем следующую фразу в фоне без тормозов
         const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
         if (nextPtr) {
           const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
