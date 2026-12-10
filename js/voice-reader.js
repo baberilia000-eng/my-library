@@ -4,6 +4,8 @@
   let isPaused = false;
   let paragraphsData = [];
   let currentParaIdx = 0;
+  let currentSentenceIdx = 0;
+  let pauseTimer = null;
   let speechRate = parseFloat(localStorage.getItem('libhub_voice_rate') || '1.0');
   let selectedVoiceURI = localStorage.getItem('libhub_voice_uri') || '';
   let cachedVoices = [];
@@ -15,8 +17,9 @@
     ru.sort((a, b) => {
       const score = v => {
         const n = v.name.toLowerCase();
-        if (n.includes('natural') || n.includes('online') || n.includes('neural')) return 3;
-        if (n.includes('dmitry') || n.includes('svetlana') || n.includes('google') || n.includes('yandex')) return 2;
+        if (n.includes('natural') || n.includes('online') || n.includes('neural')) return 4;
+        if (n.includes('pavel') || n.includes('dmitry') || n.includes('svetlana')) return 3;
+        if (n.includes('google') || n.includes('yandex') || n.includes('milena') || n.includes('yuri')) return 2;
         return 1;
       };
       return score(b) - score(a);
@@ -53,6 +56,16 @@
     });
   }
 
+  function splitIntoSentences(text) {
+    const cleaned = text
+      .replace(/\s+/g, ' ')
+      .replace(/\.\.\.|…/g, '… ')
+      .trim();
+    const parts = cleaned.match(/[^.!?…]+[.!?…]+(?:[»"”)]+)?|[^.!?…]+$/g);
+    if (!parts) return [cleaned];
+    return parts.map(s => s.trim()).filter(Boolean);
+  }
+
   function prepareChapterParagraphs() {
     const bodyEl = document.getElementById('readerBody');
     if (!bodyEl) return;
@@ -74,16 +87,19 @@
         if (isSpeaking || isPaused) {
           stopVoiceInternal(false);
           currentParaIdx = idx;
+          currentSentenceIdx = 0;
           isSpeaking = true;
           updatePlayerUI();
-          speakParagraph(currentParaIdx);
+          speakCurrentSentence();
         }
       };
 
       const isDialogue = /^[—–\-«"]/.test(line);
+      const sentences = splitIntoSentences(line);
       paragraphsData.push({
         el: p,
         text: line,
+        sentences,
         isDialogue
       });
       frag.appendChild(p);
@@ -112,30 +128,47 @@
     });
   }
 
-  function speakParagraph(idx) {
-    if (!synth || !isSpeaking) return;
+  function speakCurrentSentence() {
+    clearTimeout(pauseTimer);
+    if (!synth || !isSpeaking || isPaused) return;
 
-    if (idx >= paragraphsData.length) {
+    if (currentParaIdx >= paragraphsData.length) {
       if (typeof currentChapters !== 'undefined' && typeof currentChapterIdx !== 'undefined' && currentChapterIdx < currentChapters.length - 1) {
         switchChapter(1);
         setTimeout(() => {
           prepareChapterParagraphs();
           currentParaIdx = 0;
+          currentSentenceIdx = 0;
           isSpeaking = true;
           updatePlayerUI();
-          speakParagraph(0);
-        }, 150);
+          speakCurrentSentence();
+        }, 200);
       } else {
         stopVoiceReader();
       }
       return;
     }
 
-    currentParaIdx = Math.max(0, idx);
-    const item = paragraphsData[currentParaIdx];
-    highlightParagraph(currentParaIdx);
+    currentParaIdx = Math.max(0, currentParaIdx);
+    const para = paragraphsData[currentParaIdx];
 
-    const cleanSpeechText = item.text.replace(/\.\.\.|…/g, ', ');
+    if (currentSentenceIdx >= para.sentences.length) {
+      currentParaIdx++;
+      currentSentenceIdx = 0;
+      pauseTimer = setTimeout(() => {
+        speakCurrentSentence();
+      }, 380);
+      return;
+    }
+
+    if (currentSentenceIdx === 0) {
+      highlightParagraph(currentParaIdx);
+    }
+
+    const sentenceText = para.sentences[currentSentenceIdx];
+    const cleanSpeechText = sentenceText
+      .replace(/^[—–\-]\s*/, '')
+      .replace(/…/g, ', ');
 
     const utter = new SpeechSynthesisUtterance(cleanSpeechText);
     const voices = cachedVoices.length ? cachedVoices : loadRussianVoices();
@@ -143,13 +176,17 @@
     if (chosenVoice) utter.voice = chosenVoice;
 
     utter.lang = 'ru-RU';
-    utter.rate = item.isDialogue ? Math.min(2.0, speechRate * 1.04) : speechRate;
-    utter.pitch = item.isDialogue ? 1.08 : 0.96;
+    utter.rate = speechRate;
+    utter.pitch = 1.0;
 
     utter.onend = () => {
-      if (isSpeaking && !isPaused) {
-        speakParagraph(currentParaIdx + 1);
-      }
+      if (!isSpeaking || isPaused) return;
+      currentSentenceIdx++;
+      const isEndOfParagraph = currentSentenceIdx >= para.sentences.length;
+      const delay = isEndOfParagraph ? 420 : 190;
+      pauseTimer = setTimeout(() => {
+        speakCurrentSentence();
+      }, delay);
     };
 
     utter.onerror = (e) => {
@@ -162,9 +199,11 @@
   }
 
   function stopVoiceInternal(resetBar = true) {
+    clearTimeout(pauseTimer);
     if (synth) synth.cancel();
     isSpeaking = false;
     isPaused = false;
+    currentSentenceIdx = 0;
     clearHighlights();
     if (resetBar) {
       const bar = document.getElementById('voicePlayerBar');
@@ -194,8 +233,9 @@
       isSpeaking = true;
       isPaused = false;
       updatePlayerUI();
-      speakParagraph(currentParaIdx);
+      speakCurrentSentence();
     } else if (isSpeaking && !isPaused) {
+      clearTimeout(pauseTimer);
       synth.pause();
       isPaused = true;
       updatePlayerUI();
@@ -208,12 +248,14 @@
 
   window.stepVoiceParagraph = function (delta) {
     if (!paragraphsData.length) return;
+    clearTimeout(pauseTimer);
     if (synth) synth.cancel();
     isSpeaking = true;
     isPaused = false;
     currentParaIdx = Math.max(0, Math.min(paragraphsData.length - 1, currentParaIdx + delta));
+    currentSentenceIdx = 0;
     updatePlayerUI();
-    speakParagraph(currentParaIdx);
+    speakCurrentSentence();
   };
 
   function updatePlayerUI() {
@@ -268,8 +310,9 @@
         speechRate = parseFloat(speedSel.value) || 1.0;
         localStorage.setItem('libhub_voice_rate', String(speechRate));
         if (isSpeaking && !isPaused) {
+          clearTimeout(pauseTimer);
           synth.cancel();
-          speakParagraph(currentParaIdx);
+          speakCurrentSentence();
         }
       };
 
@@ -278,8 +321,9 @@
         selectedVoiceURI = voiceSel.value;
         localStorage.setItem('libhub_voice_uri', selectedVoiceURI);
         if (isSpeaking && !isPaused) {
+          clearTimeout(pauseTimer);
           synth.cancel();
-          speakParagraph(currentParaIdx);
+          speakCurrentSentence();
         }
       };
     }
@@ -288,5 +332,6 @@
     populateVoiceSelect();
     prepareChapterParagraphs();
     currentParaIdx = 0;
+    currentSentenceIdx = 0;
   };
 })();
