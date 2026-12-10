@@ -1,59 +1,42 @@
 (function () {
-  const synth = window.speechSynthesis;
+  const PIPER_CDN = 'https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/+esm';
+  const RU_VOICES = [
+    { id: 'ru_RU-dmitri-medium', label: 'Дмитрий (Нейросеть HD)' },
+    { id: 'ru_RU-irina-medium', label: 'Ирина (Нейросеть HD)' },
+    { id: 'ru_RU-ruslan-medium', label: 'Руслан (Нейросеть HD)' },
+    { id: 'ru_RU-denis-medium', label: 'Денис (Нейросеть HD)' }
+  ];
+
+  let ttsModule = null;
   let isSpeaking = false;
   let isPaused = false;
   let paragraphsData = [];
   let currentParaIdx = 0;
   let currentSentenceIdx = 0;
-  let pauseTimer = null;
+  let currentAudio = null;
+  let prefetchedPromise = null;
+  let prefetchedKey = '';
   let speechRate = parseFloat(localStorage.getItem('libhub_voice_rate') || '1.0');
-  let selectedVoiceURI = localStorage.getItem('libhub_voice_uri') || '';
-  let cachedVoices = [];
+  let selectedVoiceId = localStorage.getItem('libhub_piper_voice') || RU_VOICES[0].id;
+  let runSessionId = 0;
 
-  function loadRussianVoices() {
-    if (!synth) return [];
-    const all = synth.getVoices() || [];
-    const ru = all.filter(v => v.lang && v.lang.toLowerCase().startsWith('ru'));
-    ru.sort((a, b) => {
-      const score = v => {
-        const n = v.name.toLowerCase();
-        if (n.includes('natural') || n.includes('online') || n.includes('neural')) return 4;
-        if (n.includes('pavel') || n.includes('dmitry') || n.includes('svetlana')) return 3;
-        if (n.includes('google') || n.includes('yandex') || n.includes('milena') || n.includes('yuri')) return 2;
-        return 1;
-      };
-      return score(b) - score(a);
-    });
-    cachedVoices = ru.length ? ru : all;
-    return cachedVoices;
+  async function ensurePiperLoaded(onStatus) {
+    if (ttsModule) return ttsModule;
+    if (onStatus) onStatus('Загружаем движок нейросети...');
+    ttsModule = await import(PIPER_CDN);
+    return ttsModule;
   }
 
-  if (synth && typeof synth.onvoiceschanged !== 'undefined') {
-    synth.onvoiceschanged = () => {
-      loadRussianVoices();
-      populateVoiceSelect();
-    };
-  }
-
-  function populateVoiceSelect() {
-    const sel = document.getElementById('voiceSelectDropdown');
-    if (!sel) return;
-    const voices = cachedVoices.length ? cachedVoices : loadRussianVoices();
-    if (!voices.length) {
-      sel.innerHTML = '<option value="">Системный голос</option>';
-      return;
+  function setStatusText(msg) {
+    const el = document.getElementById('voiceStatusLabel');
+    if (!el) return;
+    if (msg) {
+      el.textContent = msg;
+      el.style.display = 'block';
+    } else {
+      el.textContent = '';
+      el.style.display = 'none';
     }
-    sel.innerHTML = '';
-    voices.forEach((v, idx) => {
-      const opt = document.createElement('option');
-      opt.value = v.voiceURI;
-      opt.textContent = v.name.replace(/Microsoft |Google |Online \(Natural\) - /g, '');
-      if (selectedVoiceURI ? v.voiceURI === selectedVoiceURI : idx === 0) {
-        opt.selected = true;
-        selectedVoiceURI = v.voiceURI;
-      }
-      sel.appendChild(opt);
-    });
   }
 
   function splitIntoSentences(text) {
@@ -90,17 +73,15 @@
           currentSentenceIdx = 0;
           isSpeaking = true;
           updatePlayerUI();
-          speakCurrentSentence();
+          playLoop(++runSessionId);
         }
       };
 
-      const isDialogue = /^[—–\-«"]/.test(line);
       const sentences = splitIntoSentences(line);
       paragraphsData.push({
         el: p,
         text: line,
-        sentences,
-        isDialogue
+        sentences
       });
       frag.appendChild(p);
     });
@@ -128,82 +109,160 @@
     });
   }
 
-  function speakCurrentSentence() {
-    clearTimeout(pauseTimer);
-    if (!synth || !isSpeaking || isPaused) return;
+  function synthesizeSentence(tts, text, voiceId, showDownloadProgress) {
+    const cleanText = text.replace(/^[—–\-]\s*/, '').trim();
+    if (!cleanText) return Promise.resolve(null);
 
-    if (currentParaIdx >= paragraphsData.length) {
-      if (typeof currentChapters !== 'undefined' && typeof currentChapterIdx !== 'undefined' && currentChapterIdx < currentChapters.length - 1) {
-        switchChapter(1);
-        setTimeout(() => {
-          prepareChapterParagraphs();
-          currentParaIdx = 0;
+    return tts.predict(
+      { text: cleanText, voiceId },
+      (progress) => {
+        if (!showDownloadProgress) return;
+        if (progress && progress.total > 0) {
+          const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
+          setStatusText(`Скачиваем голос нейросети: ${pct}% (один раз в кэш)...`);
+        } else {
+          setStatusText('Загружаем нейросеть в браузер...');
+        }
+      }
+    );
+  }
+
+  function getNextPointer(pIdx, sIdx) {
+    if (pIdx >= paragraphsData.length) return null;
+    const para = paragraphsData[pIdx];
+    if (sIdx + 1 < para.sentences.length) {
+      return { pIdx, sIdx: sIdx + 1 };
+    }
+    if (pIdx + 1 < paragraphsData.length) {
+      return { pIdx: pIdx + 1, sIdx: 0 };
+    }
+    return null;
+  }
+
+  async function playLoop(session) {
+    try {
+      const tts = await ensurePiperLoaded(setStatusText);
+      if (session !== runSessionId || !isSpeaking) return;
+
+      const stored = await tts.stored();
+      const isModelCached = Array.isArray(stored) && stored.includes(selectedVoiceId);
+      if (!isModelCached) {
+        setStatusText('Первая загрузка модели голоса (~45 МБ) в кэш браузера...');
+      }
+
+      while (session === runSessionId && isSpeaking) {
+        if (isPaused) {
+          await new Promise(r => setTimeout(r, 120));
+          continue;
+        }
+
+        if (currentParaIdx >= paragraphsData.length) {
+          if (typeof currentChapters !== 'undefined' && typeof currentChapterIdx !== 'undefined' && currentChapterIdx < currentChapters.length - 1) {
+            switchChapter(1);
+            await new Promise(r => setTimeout(r, 200));
+            prepareChapterParagraphs();
+            currentParaIdx = 0;
+            currentSentenceIdx = 0;
+            prefetchedPromise = null;
+            prefetchedKey = '';
+            continue;
+          } else {
+            stopVoiceReader();
+            return;
+          }
+        }
+
+        const para = paragraphsData[currentParaIdx];
+        if (!para || currentSentenceIdx >= para.sentences.length) {
+          currentParaIdx++;
           currentSentenceIdx = 0;
-          isSpeaking = true;
-          updatePlayerUI();
-          speakCurrentSentence();
-        }, 200);
-      } else {
-        stopVoiceReader();
+          continue;
+        }
+
+        if (currentSentenceIdx === 0) {
+          highlightParagraph(currentParaIdx);
+        }
+
+        const key = `${selectedVoiceId}:${currentParaIdx}:${currentSentenceIdx}`;
+        const sentenceText = para.sentences[currentSentenceIdx];
+
+        let wavBlob = null;
+        if (prefetchedKey === key && prefetchedPromise) {
+          wavBlob = await prefetchedPromise;
+          prefetchedPromise = null;
+          prefetchedKey = '';
+        } else {
+          if (!isModelCached) {
+            setStatusText('Скачиваем модель голоса в кэш (1 раз)...');
+          } else {
+            setStatusText('Синтез речи...');
+          }
+          wavBlob = await synthesizeSentence(tts, sentenceText, selectedVoiceId, !isModelCached);
+        }
+
+        setStatusText('');
+        if (session !== runSessionId || !isSpeaking) return;
+
+        // Заранее генерируем следующее предложение в фоне, пока играет текущее
+        const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
+        if (nextPtr) {
+          const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
+          const nextText = paragraphsData[nextPtr.pIdx].sentences[nextPtr.sIdx];
+          prefetchedKey = nextKey;
+          prefetchedPromise = synthesizeSentence(tts, nextText, selectedVoiceId, false).catch(() => null);
+        }
+
+        if (wavBlob) {
+          const audioUrl = URL.createObjectURL(wavBlob);
+          await new Promise((resolve) => {
+            const audio = new Audio(audioUrl);
+            audio.playbackRate = speechRate;
+            currentAudio = audio;
+
+            const cleanup = () => {
+              URL.revokeObjectURL(audioUrl);
+              if (currentAudio === audio) currentAudio = null;
+              resolve();
+            };
+
+            audio.onended = cleanup;
+            audio.onerror = cleanup;
+            audio.play().catch(cleanup);
+          });
+        }
+
+        if (session !== runSessionId || !isSpeaking) return;
+
+        currentSentenceIdx++;
+        if (currentSentenceIdx >= para.sentences.length) {
+          currentParaIdx++;
+          currentSentenceIdx = 0;
+          await new Promise(r => setTimeout(r, 260));
+        } else {
+          await new Promise(r => setTimeout(r, 110));
+        }
       }
-      return;
+    } catch (err) {
+      console.error('Piper TTS error:', err);
+      setStatusText('Ошибка загрузки нейросети (проверь интернет)');
+      isSpeaking = false;
+      isPaused = false;
+      updatePlayerUI();
     }
-
-    currentParaIdx = Math.max(0, currentParaIdx);
-    const para = paragraphsData[currentParaIdx];
-
-    if (currentSentenceIdx >= para.sentences.length) {
-      currentParaIdx++;
-      currentSentenceIdx = 0;
-      pauseTimer = setTimeout(() => {
-        speakCurrentSentence();
-      }, 380);
-      return;
-    }
-
-    if (currentSentenceIdx === 0) {
-      highlightParagraph(currentParaIdx);
-    }
-
-    const sentenceText = para.sentences[currentSentenceIdx];
-    const cleanSpeechText = sentenceText
-      .replace(/^[—–\-]\s*/, '')
-      .replace(/…/g, ', ');
-
-    const utter = new SpeechSynthesisUtterance(cleanSpeechText);
-    const voices = cachedVoices.length ? cachedVoices : loadRussianVoices();
-    const chosenVoice = voices.find(v => v.voiceURI === selectedVoiceURI) || voices[0];
-    if (chosenVoice) utter.voice = chosenVoice;
-
-    utter.lang = 'ru-RU';
-    utter.rate = speechRate;
-    utter.pitch = 1.0;
-
-    utter.onend = () => {
-      if (!isSpeaking || isPaused) return;
-      currentSentenceIdx++;
-      const isEndOfParagraph = currentSentenceIdx >= para.sentences.length;
-      const delay = isEndOfParagraph ? 420 : 190;
-      pauseTimer = setTimeout(() => {
-        speakCurrentSentence();
-      }, delay);
-    };
-
-    utter.onerror = (e) => {
-      if (e.error !== 'interrupted' && e.error !== 'canceled') {
-        stopVoiceReader();
-      }
-    };
-
-    synth.speak(utter);
   }
 
   function stopVoiceInternal(resetBar = true) {
-    clearTimeout(pauseTimer);
-    if (synth) synth.cancel();
+    runSessionId++;
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    prefetchedPromise = null;
+    prefetchedKey = '';
     isSpeaking = false;
     isPaused = false;
     currentSentenceIdx = 0;
+    setStatusText('');
     clearHighlights();
     if (resetBar) {
       const bar = document.getElementById('voicePlayerBar');
@@ -217,11 +276,6 @@
   };
 
   window.toggleVoiceReader = function () {
-    if (!synth) {
-      alert('Твой браузер не поддерживает голосовую озвучку.');
-      return;
-    }
-
     if (!paragraphsData.length) {
       prepareChapterParagraphs();
     }
@@ -233,29 +287,29 @@
       isSpeaking = true;
       isPaused = false;
       updatePlayerUI();
-      speakCurrentSentence();
+      playLoop(++runSessionId);
     } else if (isSpeaking && !isPaused) {
-      clearTimeout(pauseTimer);
-      synth.pause();
       isPaused = true;
+      if (currentAudio) currentAudio.pause();
       updatePlayerUI();
     } else if (isPaused) {
-      synth.resume();
       isPaused = false;
+      if (currentAudio) {
+        currentAudio.play().catch(() => {});
+      }
       updatePlayerUI();
     }
   };
 
   window.stepVoiceParagraph = function (delta) {
     if (!paragraphsData.length) return;
-    clearTimeout(pauseTimer);
-    if (synth) synth.cancel();
+    stopVoiceInternal(false);
     isSpeaking = true;
     isPaused = false;
     currentParaIdx = Math.max(0, Math.min(paragraphsData.length - 1, currentParaIdx + delta));
     currentSentenceIdx = 0;
     updatePlayerUI();
-    speakCurrentSentence();
+    playLoop(++runSessionId);
   };
 
   function updatePlayerUI() {
@@ -279,7 +333,7 @@
       btn.id = 'voiceToggleBtn';
       btn.type = 'button';
       btn.textContent = '🎧 Слушать';
-      btn.title = 'Озвучить главу';
+      btn.title = 'Нейросетевая озвучка';
       btn.onclick = () => window.toggleVoiceReader();
       controls.insertBefore(btn, controls.firstChild);
     }
@@ -289,6 +343,7 @@
       bar.id = 'voicePlayerBar';
       bar.style.cssText = 'display:none;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:99998;background:#1e293b;color:#f8fafc;border:1px solid #3b82f6;border-radius:14px;padding:8px 12px;box-shadow:0 12px 30px rgba(0,0,0,0.55);align-items:center;gap:8px;max-width:95vw;flex-wrap:wrap;justify-content:center;';
       bar.innerHTML = `
+        <div id="voiceStatusLabel" style="display:none;width:100%;text-align:center;font-size:11px;color:#60a5fa;font-weight:700;margin-bottom:2px;"></div>
         <button type="button" onclick="stepVoiceParagraph(-1)" title="Предыдущий абзац" style="background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700;">⏮</button>
         <button type="button" id="voicePlayPauseBtn" onclick="toggleVoiceReader()" title="Пауза / Продолжить" style="background:#2563eb;color:#fff;border:none;border-radius:8px;padding:6px 14px;cursor:pointer;font-weight:800;font-size:15px;">▶</button>
         <button type="button" onclick="stepVoiceParagraph(1)" title="Следующий абзац" style="background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:6px 10px;cursor:pointer;font-weight:700;">⏭</button>
@@ -299,7 +354,7 @@
           <option value="1.3">1.3x</option>
           <option value="1.5">1.5x</option>
         </select>
-        <select id="voiceSelectDropdown" title="Выбор диктора" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:12px;max-width:140px;"></select>
+        <select id="voiceSelectDropdown" title="Нейросетевой диктор" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:6px 8px;font-size:12px;max-width:165px;"></select>
         <button type="button" onclick="stopVoiceReader()" title="Закрыть плеер" style="background:none;border:none;color:#94a3b8;font-size:16px;cursor:pointer;padding:2px 6px;">✕</button>
       `;
       overlay.appendChild(bar);
@@ -309,27 +364,31 @@
       speedSel.onchange = () => {
         speechRate = parseFloat(speedSel.value) || 1.0;
         localStorage.setItem('libhub_voice_rate', String(speechRate));
-        if (isSpeaking && !isPaused) {
-          clearTimeout(pauseTimer);
-          synth.cancel();
-          speakCurrentSentence();
-        }
+        if (currentAudio) currentAudio.playbackRate = speechRate;
       };
 
       const voiceSel = document.getElementById('voiceSelectDropdown');
+      RU_VOICES.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = v.label;
+        if (v.id === selectedVoiceId) opt.selected = true;
+        voiceSel.appendChild(opt);
+      });
       voiceSel.onchange = () => {
-        selectedVoiceURI = voiceSel.value;
-        localStorage.setItem('libhub_voice_uri', selectedVoiceURI);
+        selectedVoiceId = voiceSel.value;
+        localStorage.setItem('libhub_piper_voice', selectedVoiceId);
+        prefetchedPromise = null;
+        prefetchedKey = '';
         if (isSpeaking && !isPaused) {
-          clearTimeout(pauseTimer);
-          synth.cancel();
-          speakCurrentSentence();
+          stopVoiceInternal(false);
+          isSpeaking = true;
+          updatePlayerUI();
+          playLoop(++runSessionId);
         }
       };
     }
 
-    loadRussianVoices();
-    populateVoiceSelect();
     prepareChapterParagraphs();
     currentParaIdx = 0;
     currentSentenceIdx = 0;
