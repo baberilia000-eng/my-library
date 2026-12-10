@@ -6,17 +6,18 @@
     { id: 'ru_RU-denis-medium', label: 'Денис (Быстрый 60 МБ)' }
   ];
 
-  // Воркер грузит classic-скрипты и бинарный WASM с jsDelivr, полностью обходя динамический import() .mjs
+  // Воркер грузит classic-скрипты и бинарный WASM с jsDelivr, переписывая относительные пути внутри бандла
   const WORKER_CODE = `
     let tts = null;
     const cachedVoices = new Set();
     const WASM_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
+    const PIPER_DIST = 'https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/';
 
     async function initEngine() {
       if (tts) return tts;
       self.postMessage({ type: 'status', text: 'Загрузка движка Piper...' });
 
-      // 1. Загружаем классический ONNX Runtime (без динамических .mjs импортов)
+      // 1. Загружаем классический ONNX Runtime
       importScripts(WASM_BASE + 'ort.min.js');
       if (self.ort && self.ort.env && self.ort.env.wasm) {
         self.ort.env.wasm.numThreads = 1;
@@ -29,10 +30,14 @@
         };
       }
 
-      // 2. Подменяем import() внутри бандла piper-tts-web на уже загруженный self.ort
-      const res = await fetch('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.5/dist/piper-tts-web.js');
+      // 2. Скачиваем piper-tts-web.js и заменяем все относительные пути (./piper-xxx.js) на абсолютные CDN-ссылки
+      const res = await fetch(PIPER_DIST + 'piper-tts-web.js');
       let bundleCode = await res.text();
-      bundleCode = bundleCode.replace(/import\s*\(\s*["']onnxruntime-web["']\s*\)/g, 'Promise.resolve(self.ort)');
+      bundleCode = bundleCode
+        .replace(/import\s*\(\s*["']onnxruntime-web["']\s*\)/g, 'Promise.resolve(self.ort)')
+        .replace(/from\s*["']\.\//g, 'from "' + PIPER_DIST)
+        .replace(/import\s*["']\.\//g, 'import "' + PIPER_DIST)
+        .replace(/import\s*\(\s*["']\.\//g, 'import("' + PIPER_DIST);
 
       const blobUrl = URL.createObjectURL(new Blob([bundleCode], { type: 'application/javascript' }));
       tts = await import(blobUrl);
@@ -312,6 +317,7 @@
         setStatusText('');
         if (session !== runSessionId || !isSpeaking) return;
 
+        // Заранее генерируем следующую фразу в фоне без тормозов
         const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
         if (nextPtr) {
           const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
