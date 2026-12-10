@@ -19,6 +19,7 @@
   let speechRate = parseFloat(localStorage.getItem('libhub_voice_rate') || '1.0');
   let selectedVoiceId = localStorage.getItem('libhub_piper_voice') || RU_VOICES[0].id;
   let runSessionId = 0;
+  let useFallbackSystemSpeech = false;
   const cachedInMemoryVoices = new Set();
 
   async function ensurePiperLoaded(onStatus) {
@@ -94,7 +95,6 @@
     paragraphsData.forEach((item, i) => {
       if (i === idx) {
         item.el.style.background = 'rgba(59, 130, 246, 0.18)';
-        item.el.elStyleBackup = item.el.style.boxShadow;
         item.el.style.boxShadow = 'inset 3px 0 0 #3b82f6';
         item.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
@@ -111,36 +111,6 @@
     });
   }
 
-  async function isVoiceReady(tts, voiceId) {
-    if (cachedInMemoryVoices.has(voiceId)) return true;
-    try {
-      const stored = await tts.stored();
-      if (Array.isArray(stored) && stored.includes(voiceId)) {
-        cachedInMemoryVoices.add(voiceId);
-        return true;
-      }
-    } catch (_) {}
-    return false;
-  }
-
-  async function ensureVoiceModelDownloaded(tts, voiceId) {
-    if (await isVoiceReady(tts, voiceId)) return true;
-
-    if (typeof tts.download === 'function') {
-      await tts.download(voiceId, (progress) => {
-        if (progress && progress.total > 0) {
-          const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
-          setStatusText(`Скачиваем модель голоса: ${pct}% (1 раз в память браузера)...`);
-        } else {
-          setStatusText('Скачиваем модель голоса в кэш браузера...');
-        }
-      });
-      cachedInMemoryVoices.add(voiceId);
-      return true;
-    }
-    return false;
-  }
-
   function sanitizeForPiper(text) {
     return text
       .replace(/^[—–\-]+\s*/, '')
@@ -150,25 +120,42 @@
       .trim();
   }
 
-  function synthesizeSentence(tts, text, voiceId) {
+  function speakViaSystemFallback(cleanText) {
+    return new Promise((resolve) => {
+      const synth = window.speechSynthesis;
+      if (!synth) return resolve();
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(cleanText);
+      const voices = synth.getVoices() || [];
+      const ruVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ru'));
+      if (ruVoice) utter.voice = ruVoice;
+      utter.lang = 'ru-RU';
+      utter.rate = speechRate;
+      utter.pitch = 1.0;
+      utter.onend = () => resolve();
+      utter.onerror = () => resolve();
+      synth.speak(utter);
+    });
+  }
+
+  async function synthesizeSentence(tts, text, voiceId) {
     const cleanText = sanitizeForPiper(text);
     if (!cleanText || !/[а-яА-ЯёЁa-zA-Z0-9]/.test(cleanText)) {
-      return Promise.resolve(null);
+      return null;
     }
 
-    return tts.predict(
+    const blob = await tts.predict(
       { text: cleanText, voiceId },
       (progress) => {
         if (cachedInMemoryVoices.has(voiceId)) return;
         if (progress && progress.total > 0) {
           const pct = Math.min(100, Math.round((progress.loaded / progress.total) * 100));
-          setStatusText(`Скачиваем голос: ${pct}%...`);
+          setStatusText(`Скачиваем голос: ${pct}% (1 раз в кэш)...`);
         }
       }
-    ).then(blob => {
-      cachedInMemoryVoices.add(voiceId);
-      return blob;
-    });
+    );
+    cachedInMemoryVoices.add(voiceId);
+    return blob;
   }
 
   function getNextPointer(pIdx, sIdx) {
@@ -184,114 +171,133 @@
   }
 
   async function playLoop(session) {
-    try {
-      const tts = await ensurePiperLoaded(setStatusText);
-      if (session !== runSessionId || !isSpeaking) return;
-
-      await ensureVoiceModelDownloaded(tts, selectedVoiceId);
-      if (session !== runSessionId || !isSpeaking) return;
-
-      while (session === runSessionId && isSpeaking) {
-        if (isPaused) {
-          await new Promise(r => setTimeout(r, 120));
-          continue;
-        }
-
-        if (currentParaIdx >= paragraphsData.length) {
-          if (typeof currentChapters !== 'undefined' && typeof currentChapterIdx !== 'undefined' && currentChapterIdx < currentChapters.length - 1) {
-            switchChapter(1);
-            await new Promise(r => setTimeout(r, 200));
-            prepareChapterParagraphs();
-            currentParaIdx = 0;
-            currentSentenceIdx = 0;
-            prefetchedPromise = null;
-            prefetchedKey = '';
-            continue;
-          } else {
-            stopVoiceReader();
-            return;
+    let tts = null;
+    if (!useFallbackSystemSpeech) {
+      try {
+        tts = await ensurePiperLoaded(setStatusText);
+        if (session !== runSessionId || !isSpeaking) return;
+        if (typeof tts.stored === 'function') {
+          const stored = await tts.stored();
+          if (Array.isArray(stored) && stored.includes(selectedVoiceId)) {
+            cachedInMemoryVoices.add(selectedVoiceId);
           }
         }
+      } catch (e) {
+        console.warn('Piper CDN blocked, switching to system fallback:', e);
+        useFallbackSystemSpeech = true;
+      }
+    }
 
-        const para = paragraphsData[currentParaIdx];
-        if (!para || currentSentenceIdx >= para.sentences.length) {
-          currentParaIdx++;
+    while (session === runSessionId && isSpeaking) {
+      if (isPaused) {
+        await new Promise(r => setTimeout(r, 120));
+        continue;
+      }
+
+      if (currentParaIdx >= paragraphsData.length) {
+        if (typeof currentChapters !== 'undefined' && typeof currentChapterIdx !== 'undefined' && currentChapterIdx < currentChapters.length - 1) {
+          switchChapter(1);
+          await new Promise(r => setTimeout(r, 200));
+          prepareChapterParagraphs();
+          currentParaIdx = 0;
           currentSentenceIdx = 0;
-          continue;
-        }
-
-        if (currentSentenceIdx === 0) {
-          highlightParagraph(currentParaIdx);
-        }
-
-        const key = `${selectedVoiceId}:${currentParaIdx}:${currentSentenceIdx}`;
-        const sentenceText = para.sentences[currentSentenceIdx];
-
-        let wavBlob = null;
-        if (prefetchedKey === key && prefetchedPromise) {
-          wavBlob = await prefetchedPromise;
           prefetchedPromise = null;
           prefetchedKey = '';
+          continue;
         } else {
-          setStatusText('Синтезируем фразу...');
-          wavBlob = await synthesizeSentence(tts, sentenceText, selectedVoiceId);
-        }
-
-        setStatusText('');
-        if (session !== runSessionId || !isSpeaking) return;
-
-        const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
-        if (nextPtr) {
-          const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
-          const nextText = paragraphsData[nextPtr.pIdx].sentences[nextPtr.sIdx];
-          prefetchedKey = nextKey;
-          prefetchedPromise = synthesizeSentence(tts, nextText, selectedVoiceId).catch(() => null);
-        }
-
-        if (wavBlob && wavBlob.size > 44) {
-          const audioUrl = URL.createObjectURL(wavBlob);
-          await new Promise((resolve) => {
-            const audio = new Audio(audioUrl);
-            audio.playbackRate = speechRate;
-            currentAudio = audio;
-
-            const cleanup = () => {
-              URL.revokeObjectURL(audioUrl);
-              if (currentAudio === audio) currentAudio = null;
-              resolve();
-            };
-
-            audio.onended = cleanup;
-            audio.onerror = cleanup;
-            audio.play().catch((err) => {
-              console.warn('Audio play blocked:', err);
-              cleanup();
-            });
-          });
-        }
-
-        if (session !== runSessionId || !isSpeaking) return;
-
-        currentSentenceIdx++;
-        if (currentSentenceIdx >= para.sentences.length) {
-          currentParaIdx++;
-          currentSentenceIdx = 0;
-          await new Promise(r => setTimeout(r, 250));
-        } else {
-          await new Promise(r => setTimeout(r, 100));
+          stopVoiceReader();
+          return;
         }
       }
-    } catch (err) {
-      console.error('Piper TTS error:', err);
-      setStatusText('Ошибка нейросети: ' + (err.message || 'сбой загрузки'));
-      isSpeaking = false;
-      isPaused = false;
-      updatePlayerUI();
+
+      const para = paragraphsData[currentParaIdx];
+      if (!para || currentSentenceIdx >= para.sentences.length) {
+        currentParaIdx++;
+        currentSentenceIdx = 0;
+        continue;
+      }
+
+      if (currentSentenceIdx === 0) {
+        highlightParagraph(currentParaIdx);
+      }
+
+      const sentenceText = para.sentences[currentSentenceIdx];
+      const cleanText = sanitizeForPiper(sentenceText);
+
+      if (!useFallbackSystemSpeech && tts) {
+        try {
+          const key = `${selectedVoiceId}:${currentParaIdx}:${currentSentenceIdx}`;
+          let wavBlob = null;
+
+          if (prefetchedKey === key && prefetchedPromise) {
+            wavBlob = await prefetchedPromise;
+            prefetchedPromise = null;
+            prefetchedKey = '';
+          } else {
+            if (!cachedInMemoryVoices.has(selectedVoiceId)) {
+              setStatusText('Загружаем голос нейросети в кэш...');
+            } else {
+              setStatusText('Синтез речи...');
+            }
+            wavBlob = await synthesizeSentence(tts, sentenceText, selectedVoiceId);
+          }
+
+          setStatusText('');
+          if (session !== runSessionId || !isSpeaking) return;
+
+          const nextPtr = getNextPointer(currentParaIdx, currentSentenceIdx);
+          if (nextPtr) {
+            const nextKey = `${selectedVoiceId}:${nextPtr.pIdx}:${nextPtr.sIdx}`;
+            const nextText = paragraphsData[nextPtr.pIdx].sentences[nextPtr.sIdx];
+            prefetchedKey = nextKey;
+            prefetchedPromise = synthesizeSentence(tts, nextText, selectedVoiceId).catch(() => null);
+          }
+
+          if (wavBlob && wavBlob.size > 44) {
+            const audioUrl = URL.createObjectURL(wavBlob);
+            await new Promise((resolve) => {
+              const audio = new Audio(audioUrl);
+              audio.playbackRate = speechRate;
+              currentAudio = audio;
+
+              const cleanup = () => {
+                URL.revokeObjectURL(audioUrl);
+                if (currentAudio === audio) currentAudio = null;
+                resolve();
+              };
+
+              audio.onended = cleanup;
+              audio.onerror = cleanup;
+              audio.play().catch(cleanup);
+            });
+          }
+        } catch (err) {
+          console.warn('Piper predict error (HuggingFace blocked?), switching to system voice:', err);
+          useFallbackSystemSpeech = true;
+          setStatusText('Режим резервного диктора (HuggingFace недоступен в РФ)');
+          if (cleanText) await speakViaSystemFallback(cleanText);
+        }
+      } else {
+        setStatusText('Резервный голос браузера');
+        if (cleanText) await speakViaSystemFallback(cleanText);
+      }
+
+      if (session !== runSessionId || !isSpeaking) return;
+
+      currentSentenceIdx++;
+      if (currentSentenceIdx >= para.sentences.length) {
+        currentParaIdx++;
+        currentSentenceIdx = 0;
+        await new Promise(r => setTimeout(r, 250));
+      } else {
+        await new Promise(r => setTimeout(r, 100));
+      }
     }
   }
 
   function stopVoiceInternal(resetBar = true) {
     runSessionId++;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     if (currentAudio) {
       currentAudio.pause();
       currentAudio = null;
@@ -323,7 +329,6 @@
     if (bar) bar.style.display = 'flex';
 
     if (!isSpeaking && !isPaused) {
-      // Разблокируем аудиоконтекст браузера прямо по клику пользователя
       try {
         const unlock = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA');
         unlock.play().catch(() => {});
@@ -336,12 +341,12 @@
     } else if (isSpeaking && !isPaused) {
       isPaused = true;
       if (currentAudio) currentAudio.pause();
+      if (window.speechSynthesis) window.speechSynthesis.pause();
       updatePlayerUI();
     } else if (isPaused) {
       isPaused = false;
-      if (currentAudio) {
-        currentAudio.play().catch(() => {});
-      }
+      if (currentAudio) currentAudio.play().catch(() => {});
+      if (window.speechSynthesis) window.speechSynthesis.resume();
       updatePlayerUI();
     }
   };
