@@ -1,9 +1,6 @@
 (function () {
-  const TRANSFORMERS_CDN = 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/dist/transformers.min.js';
+  const TRANSFORMERS_ESM = 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/+esm';
   const MODEL_ID = 'Xenova/mms-tts-rus';
-  const SPEAKERS = [
-    { id: 'default', label: 'Диктор (Нейросеть MMS)' }
-  ];
 
   let synthesizerPromise = null;
   let isSpeaking = false;
@@ -29,23 +26,11 @@
     }
   }
 
-  function loadTransformersScript() {
-    if (window.Transformers) return Promise.resolve(window.Transformers);
-    return new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = TRANSFORMERS_CDN;
-      s.onload = () => resolve(window.Transformers);
-      s.onerror = () => reject(new Error('Не удалось загрузить движок Transformers.js'));
-      document.head.appendChild(s);
-    });
-  }
-
   async function getSynthesizer() {
     if (synthesizerPromise) return synthesizerPromise;
     synthesizerPromise = (async () => {
       setStatusText('Загружаем нейросеть в браузер...');
-      const T = await loadTransformersScript();
-      if (!T) throw new Error('Transformers не инициализирован');
+      const T = await import(TRANSFORMERS_ESM);
 
       T.env.allowLocalModels = false;
       T.env.useBrowserCache = true;
