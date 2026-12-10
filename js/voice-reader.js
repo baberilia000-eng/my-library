@@ -111,6 +111,7 @@
       item.el.style.boxShadow = 'none';
     });
   }
+
   function speakParagraph(idx) {
     if (!synth || !isSpeaking) return;
 
