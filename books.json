@@ -1,6 +1,21 @@
 {
   "books": [
     {
+      "id": 1796910277844,
+      "title": "шлш",
+      "author": "гг",
+      "genre": "Юмор и сатира",
+      "subgenres": [],
+      "ageRating": "12+",
+      "placement": "home",
+      "cover": "",
+      "description": "гггшшгншгншгногн",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1796910277844.txt",
+      "chapters": [
+        "Глава 1"
+      ]
+    },
+    {
       "id": 1796827627591,
       "title": "Дары дьявола",
       "author": "Егор Медведев",
