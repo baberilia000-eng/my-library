@@ -1,6 +1,24 @@
 {
   "books": [
     {
+      "id": 1797690546670,
+      "title": "Очочоо",
+      "author": "Овоаоао",
+      "genre": "Современная проза",
+      "subgenres": [
+        "Интеллектуальная проза",
+        "Социальная драма"
+      ],
+      "ageRating": "",
+      "placement": "home",
+      "cover": "",
+      "description": "Овочт",
+      "textUrl": "https://raw.githubusercontent.com/baberilia000-eng/libhub-storage/main/texts/1797690546670.txt",
+      "chapters": [
+        "Глава 1"
+      ]
+    },
+    {
       "id": 1796659776176,
       "title": "Абсолютная власть. Эпизод I: Цугцванг",
       "author": "Михаил Домитеев",
